@@ -1,0 +1,30 @@
+# Crystal Lab
+
+3D viewer for the crystal structures of 01420472 Materials Science II, week 5 (ceramic structures).
+Live: https://cmku-dft.github.io/tools/crystal-lab/
+
+Runs entirely in the browser. No build step, no server, and no outside downloads: three.js and the font are in `vendor/`.
+
+Link straight to a structure with its id after `#`, and choose the language with `?lang=en` or `?lang=th`:
+`.../tools/crystal-lab/?lang=en#CaF2`
+
+Ids: NaCl, CsCl, ZnS, CaF2, K2O, BaTiO3, MgAl2O4, SiO4, SiO2, diamond, graphite, graphene, C60, CNT
+
+## Files
+
+| File | Contents |
+|---|---|
+| `structures.js` | All crystal data (lattice constants, atom positions, colours, radii, texts) and the geometry code |
+| `app.js` | 3D drawing, mouse and touch, panels, Thai/English interface text |
+| `style.css`, `index.html` | Layout |
+| `vendor/` | three.js 0.170 (MIT), Bai Jamjuree font (OFL) |
+
+To add a compound, copy an entry in `STRUCTURES` in `structures.js`. `pairs` sets the longest distance counted as a neighbour, in angstrom.
+
+## Data
+
+Lattice constants come from the papers cited in each entry (most via the Crystallography Open Database).
+Ionic radii are the CN 6 values of Callister & Rethwisch, 9th ed., Table 12.3.
+Idealized entries say so on the page: cristobalite O positions, spinel without Mg–Al exchange, and the SiO4, graphene, C60 and nanotube models.
+
+Preview locally: `python3 -m http.server` in the repository root, then open `/tools/crystal-lab/`.

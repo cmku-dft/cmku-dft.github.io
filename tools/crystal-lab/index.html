@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crystal Lab: โครงสร้างผลึก 3 มิติ</title>
+<meta name="description" content="ดูโครงสร้างผลึก NaCl, CsCl, ZnS, CaF₂, BaTiO₃ สปิเนล ซิลิกา และคาร์บอนแบบ 3 มิติในเบราว์เซอร์ | Interactive 3D crystal structures for Materials Science II.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 11l10-6 10 6v11l-10 6-10-6zM6 11l10 6 10-6M16 17v11' fill='none' stroke='%235a3d9e' stroke-width='2'/%3E%3Ccircle cx='16' cy='17' r='4' fill='%235a3d9e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<header>
+  <h1>Crystal Lab</h1>
+  <p data-t="tagline"></p>
+  <a href="../../tools.html">CMKU Tools</a>
+  <button id="lang" type="button"></button>
+</header>
+
+<nav id="list" aria-label="Structures"></nav>
+
+<section id="viewer">
+  <div id="stage">
+    <canvas id="gl" tabindex="0"></canvas>
+    <p id="readout" role="status"></p>
+    <p id="fail" hidden data-t="fail"></p>
+  </div>
+  <div id="bar">
+    <fieldset><legend data-t="style"></legend><div class="seg" id="style">
+      <button type="button" data-v="ball" data-t="ball"></button><button type="button" data-v="fill" data-t="fill"></button><button type="button" data-v="poly" data-t="poly"></button></div></fieldset>
+    <fieldset id="repBox"><legend data-t="cells"></legend><div class="seg" id="rep"></div></fieldset>
+    <fieldset><legend data-t="tool"></legend><div class="seg" id="tool">
+      <button type="button" data-v="look" data-t="look"></button><button type="button" data-v="measure" data-t="measure"></button></div></fieldset>
+    <fieldset><legend data-t="viewAlong"></legend><div class="seg" id="view"></div></fieldset>
+    <fieldset id="show"><legend data-t="show"></legend><div class="checks">
+      <label><input type="checkbox" id="bonds" checked><span data-t="bonds"></span></label>
+      <label><input type="checkbox" id="cell" checked><span data-t="cell"></span></label>
+      <label><input type="checkbox" id="labels"><span data-t="labels"></span></label>
+      <label><input type="checkbox" id="clip"><span data-t="clip"></span></label>
+      <label><input type="checkbox" id="persp" checked><span data-t="persp"></span></label>
+      <label><input type="checkbox" id="spin"><span data-t="spin"></span></label></div></fieldset>
+    <div class="acts"><button type="button" id="png" data-t="png"></button><button type="button" id="full" data-t="full"></button></div>
+  </div>
+</section>
+
+<aside id="info" aria-live="off"></aside>
+<noscript>หน้านี้ต้องเปิด JavaScript / This page needs JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
