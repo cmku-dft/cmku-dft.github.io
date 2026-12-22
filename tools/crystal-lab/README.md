@@ -10,11 +10,17 @@ Link straight to a structure with its id after `#`, and choose the language with
 
 Ids: BCC (α-Fe), FCC (γ-Fe), Al, HCP (Mg), NaCl, CsCl, ZnS, CaF2, K2O, BaTiO3, MgAl2O4, SiO4, SiO2, diamond, graphite, graphene, C60, CNT
 
+## Opening your own files
+
+"Open a crystal file" (or drag and drop) reads CIF, POSCAR/CONTCAR and XYZ, including extended XYZ with a lattice. Files are read in the browser and never uploaded; they are gone when the page is closed. Limit: 4000 atoms per cell.
+Bonds are guessed from covalent radii and can be changed in the panel on the right. CIF symmetry comes from the operations listed in the file.
+
 ## Files
 
 | File | Contents |
 |---|---|
 | `structures.js` | All crystal data (lattice constants, atom positions, colours, radii, texts) and the geometry code |
+| `importer.js`, `elements.js` | Reading files, guessing bonds, element colours and radii |
 | `app.js` | 3D drawing, mouse and touch, panels, Thai/English interface text |
 | `style.css`, `index.html` | Layout |
 | `vendor/` | three.js 0.170 (MIT), Bai Jamjuree font (OFL) |

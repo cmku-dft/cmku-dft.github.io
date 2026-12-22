@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ELEMENTS, GROUPS, STRUCTURES, buildAtoms, cellPlanes, neighbours, countCell, latticeVectors, toCart, hullFaces, dist } from './structures.js';
+import { ELEMENTS, GROUPS, STRUCTURES, buildAtoms, cellPlanes, neighbours, resetNeighbours, countCell, latticeVectors, toCart, hullFaces, dist } from './structures.js';
+import { readStructure, coordination } from './importer.js';
 
 const TEXT = {
   tagline: ['โครงสร้างผลึก 3 มิติ วัสดุศาสตร์ II สัปดาห์ที่ 4 และ 5', '3D crystal structures, Materials Science II, weeks 4 and 5'],
@@ -20,6 +21,18 @@ const TEXT = {
   rad: ['รัศมีไอออน (CN 6) จาก Callister & Rethwisch, Table 12.3; Zn²⁺ จากปกใน', 'Ionic radii (CN 6): Callister & Rethwisch, Table 12.3; Zn²⁺ from the inside cover'],
   radC: ['รัศมีคาร์บอนเท่ากับครึ่งหนึ่งของความยาวพันธะ', 'Carbon radius is half the bond length'],
   radM: ['รัศมีอะตอมเท่ากับครึ่งหนึ่งของระยะเพื่อนบ้านใกล้สุด', 'Atomic radius is half the nearest-neighbour distance'],
+  open: ['เปิดไฟล์ผลึก', 'Open a crystal file'], openHint: ['CIF, POSCAR, XYZ', 'CIF, POSCAR, XYZ'], mine: ['ไฟล์ที่เปิด', 'Opened files'], drop: ['วางไฟล์ที่นี่', 'Drop the file here'],
+  closeFile: ['ปิดไฟล์นี้', 'Close this file'], local: ['ไฟล์อ่านในเบราว์เซอร์นี้เท่านั้น ไม่ถูกส่งออกไปที่ใด', 'The file is read in this browser only and is not sent anywhere'],
+  sg: ['หมู่ปริภูมิ', 'Space group'], abc: ['ค่าคงตัวแลตทิซ', 'Lattice constants'], angles: ['มุมเซลล์', 'Cell angles'], vol: ['ปริมาตรเซลล์', 'Cell volume'], inCell: ['อะตอมในเซลล์', 'Atoms in the cell'], inMol: ['จำนวนอะตอม', 'Atoms'],
+  bondT: ['ระยะพันธะสูงสุด (nm)', 'Longest bond (nm)'], bondHint: ['โปรแกรมเดาจากรัศมีอะตอม ปรับได้ถ้าพันธะขาดหรือเกิน และจะมีผลต่อ CN', 'Guessed from atomic radii. Change it if bonds are missing or extra; CN follows.'],
+  radI: ['ขนาดทรงกลมคือรัศมีโคเวเลนต์ (Cordero et al., 2008) ไม่ใช่รัศมีไอออน', 'Sphere sizes are covalent radii (Cordero et al., 2008), not ionic radii'],
+  n_block: ['ไฟล์มีหลายโครงสร้าง แสดงโครงสร้างแรก', 'The file holds several structures; the first one is shown'], n_frame: ['ไฟล์มีหลายเฟรม แสดงเฟรมแรก', 'The file holds several frames; the first one is shown'],
+  n_noSym: ['ไฟล์ไม่มีรายการสมมาตร จึงแสดงเฉพาะอะตอมที่เขียนไว้ในไฟล์ อาจไม่ครบเซลล์', 'The file lists no symmetry operations, so only the atoms written in it are shown and the cell may be incomplete'],
+  n_mixed: ['บางตำแหน่งมีหลายธาตุปนกัน แสดงเฉพาะธาตุที่มีมากที่สุด', 'Some sites hold a mix of elements; only the most common one is shown'], n_partial: ['บางตำแหน่งมีอะตอมไม่เต็ม (occupancy < 1) ภาพแสดงทุกตำแหน่งที่เป็นไปได้ จึงมีอะตอมมากกว่าจริง', 'Some sites are partly occupied. Every possible position is drawn, so there are more atoms than in the real crystal'],
+  e_unknown: ['อ่านไฟล์นี้ไม่ได้ ใช้ได้กับ CIF, POSCAR/CONTCAR และ XYZ (จาก VESTA ให้เลือก Export Data เป็น CIF)', 'This file could not be read. Use CIF, POSCAR/CONTCAR or XYZ (in VESTA, choose Export Data and save as CIF)'],
+  e_noAtoms: ['ไม่พบตำแหน่งอะตอมในไฟล์นี้', 'No atom positions were found in this file'], e_noCell: ['ไม่พบค่าคงตัวแลตทิซที่ใช้ได้ในไฟล์นี้', 'No usable lattice constants were found in this file'],
+  e_species: ['POSCAR นี้ไม่มีชื่อธาตุ เพิ่มบรรทัดชื่อธาตุ เช่น Zn O เหนือบรรทัดจำนวนอะตอม', 'This POSCAR has no element names. Add a line such as Zn O above the line of atom counts'], e_short: ['ตำแหน่งอะตอมในไฟล์มีน้อยกว่าจำนวนที่ระบุ', 'The file has fewer atom positions than it says'],
+  e_element: ['ไม่รู้จักชื่อธาตุ', 'Unknown element'], e_tooBig: ['โครงสร้างใหญ่เกินไป จำนวนอะตอมสูงสุดต่อเซลล์คือ', 'The structure is too large. Most atoms allowed per cell:'],
   cut: ['(อะตอมที่ขอบของแบบจำลอง เพื่อนบ้านจึงไม่ครบ)', '(edge of the model, so some neighbours are missing)'],
 };
 const $ = id => document.getElementById(id);
@@ -30,6 +43,7 @@ const t = k => TEXT[k][lang === 'en' ? 1 : 0];
 const tr = v => (v && v.th !== undefined ? v[lang] : v);
 const nm = a => (a / 10).toFixed(3);
 
+const mine = []; // structures opened by the visitor; kept only while the page is open
 const st = { s: STRUCTURES[0], rep: 0, style: 'ball', tool: 'look', hidden: new Set(), picked: [] };
 const opt = id => $(id).checked;
 
@@ -46,13 +60,13 @@ const triad = new THREE.Scene(), triadRoot = new THREE.Group(), triadCam = new T
 triad.add(triadRoot);
 if (renderer) { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.localClippingEnabled = true; renderer.autoClear = false; }
 
-const SPHERE = new THREE.SphereGeometry(1, 40, 28), DISC = new THREE.CircleGeometry(1, 56), CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
+const SPHERE = new THREE.SphereGeometry(1, 40, 28), SPHERE_LO = new THREE.SphereGeometry(1, 18, 12), DISC = new THREE.CircleGeometry(1, 56), CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
 const V = a => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0);
 let fitR = 5, reach = 5; // radius framed by the camera (eases to its goal), farthest thing drawn
 let atoms = [], spheres = null, bondsMesh = null, bondInfo = [], sprites = [], planes = [], localPlanes = [], centre = new THREE.Vector3(), radius = 5, zoom = 1, pan = new THREE.Vector2(), dirty = true, tween = null;
 
 function clear(g) {
-  g.traverse(o => { if (o.geometry && o.geometry !== SPHERE && o.geometry !== DISC && o.geometry !== CYL) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  g.traverse(o => { if (o.geometry && o.geometry !== SPHERE && o.geometry !== SPHERE_LO && o.geometry !== DISC && o.geometry !== CYL) o.geometry.dispose(); if (o.material) o.material.dispose(); });
   g.clear();
 }
 const colour = el => ELEMENTS[el].color;
@@ -60,7 +74,7 @@ const ionOf = el => st.s.ion?.[el] ?? ELEMENTS[el].ion;
 const realR = el => st.s.r?.[el] ?? ELEMENTS[el].r;
 function drawR(el) {
   if (st.style === 'fill') return realR(el);
-  const r = el === 'C' ? .32 : Math.max(.27, .4 * realR(el));
+  const r = st.s.mine ? Math.min(.62, Math.max(.2, .36 * realR(el))) : el === 'C' ? .32 : Math.max(.27, .4 * realR(el));
   return st.style === 'poly' ? r * .72 : r;
 }
 const BOND_R = .11;
@@ -100,7 +114,7 @@ function hullMesh(pts, color, opacity, faces = hullFaces(pts)) {
 }
 function addHulls(group, list, clipping) {
   const by = {};
-  for (const h of list) { const b = by[h.color] ??= { pos: [], edges: [], opacity: h.opacity }; b.pos = b.pos.concat(h.pos); b.edges = b.edges.concat(h.edges); }
+  for (const h of list) { const b = by[h.color] ??= { pos: [], edges: [], opacity: h.opacity }; for (const v of h.pos) b.pos.push(v); for (const v of h.edges) b.edges.push(v); }
   for (const c in by) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(by[c].pos, 3)); g.computeVertexNormals();
     group.add(new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: by[c].opacity, side: THREE.DoubleSide, depthWrite: false, flatShading: true, clippingPlanes: clipping })));
@@ -112,7 +126,6 @@ function ringOrder(P) { // walk around a ring: each step goes to the nearest cor
   const o = [0]; while (o.length < P.length) o.push(P.map((q, i) => i).filter(i => !o.includes(i)).sort((a, b) => dist(P[a], P[o.at(-1)]) - dist(P[b], P[o.at(-1)]))[0]);
   return o;
 }
-const key3 = p => p.map(v => Math.round(v * 50)).join();
 
 function build() {
   clear(model); sprites = []; bondsMesh = null; spheres = null; bondInfo = [];
@@ -123,6 +136,10 @@ function build() {
   const box = new THREE.Box3().setFromPoints(all.map(a => V(a.p)));
   if (rep === 'prism') centre = new THREE.Vector3(0, 0, s.lattice.c / 2); else if (rep) { const vec = latticeVectors(s.lattice); centre = V(toCart(vec, rep.map(n => n / 2))); } else if (s.mol) box.getCenter(centre);
   radius = Math.max(...all.map(a => V(a.p).distanceTo(centre) + realR(a.el) * .75));
+  if (s.mine && rep) { // keep the whole cell in view, but do not shrink a slab with much vacuum to a speck
+    const vec = latticeVectors(s.lattice), far = Math.max(...[[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map(f => V(toCart(vec, f.map((v, i) => v * rep[i]))).distanceTo(centre)));
+    radius = Math.max(radius, Math.min(far * 1.03, radius * 1.4));
+  }
 
   localPlanes = clipping ? cellPlanes(s, rep).map(q => new THREE.Plane(V(q.n), q.d + .002)) : [];
   planes = localPlanes.map(p => p.clone());
@@ -130,11 +147,11 @@ function build() {
   // polyhedra: cations keep all their anions, also those just outside the block
   const extra = [];
   if (st.style === 'poly') {
-    const have = new Set(all.map(a => key3(a.p))), hulls = [];
+    const have = new Set(all.map(a => a.k)), hulls = [];
     for (const el of s.poly) if (!st.hidden.has(el)) for (const a of all.filter(x => x.el === el)) {
       const nb = neighbours(s, a).filter(n => n.draw);
       hulls.push(hullMesh(nb.map(n => n.p), colour(el), .5));
-      for (const n of nb) { const k = key3(n.p); if (!have.has(k)) { have.add(k); if (!st.hidden.has(n.el)) extra.push({ el: n.el, p: n.p, f: n.f }); } }
+      for (const n of nb) if (!have.has(n.k)) { have.add(n.k); if (!st.hidden.has(n.el)) extra.push(n); }
     }
     if (s.faces) for (const f of s.faces) hulls.push(hullMesh(f.map(i => s.mol[i].slice(1)), '#5a3d9e', .55, [ringOrder(f.map(i => s.mol[i].slice(1)))]));
     addHulls(model, hulls, null);
@@ -146,7 +163,7 @@ function build() {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), C = new THREE.Color();
   if (atoms.length) {
     const cp = clipping ? planes : null;
-    spheres = new THREE.InstancedMesh(SPHERE, new THREE.MeshPhongMaterial({ shininess: 70, specular: '#4a4a4a', clippingPlanes: cp }), atoms.length);
+    spheres = new THREE.InstancedMesh(atoms.length > 700 ? SPHERE_LO : SPHERE, new THREE.MeshPhongMaterial({ shininess: 70, specular: '#4a4a4a', clippingPlanes: cp }), atoms.length);
     atoms.forEach((a, i) => {
       M.compose(V(a.p), Q, new THREE.Vector3().setScalar(drawR(a.el)));
       spheres.setMatrixAt(i, M); spheres.setColorAt(i, C.set(colour(a.el)));
@@ -157,8 +174,8 @@ function build() {
 
   // bonds, each half in the colour of its atom
   if (opt('bonds') && st.style !== 'fill') {
-    const at = new Map(atoms.map((a, i) => [key3(a.p), i]));
-    atoms.forEach((a, i) => { for (const n of neighbours(s, a)) { const j = at.get(key3(n.p)); if (n.draw && j !== undefined) bondInfo.push([i, j]); } });
+    const at = new Map(atoms.map((a, i) => [a.k, i]));
+    atoms.forEach((a, i) => { for (const n of neighbours(s, a)) { const j = at.get(n.k); if (n.draw && j !== undefined) bondInfo.push([i, j]); } });
     if (bondInfo.length) {
       bondsMesh = new THREE.InstancedMesh(CYL, new THREE.MeshPhongMaterial({ shininess: 40 }), bondInfo.length);
       bondInfo.forEach(([i, j], k) => {
@@ -210,7 +227,7 @@ function labelTexture(text, color = '#111722') {
 function tint(keep) { // fade everything except the atoms in `keep`
   if (!spheres) return;
   const C = new THREE.Color(), W = new THREE.Color('#ffffff');
-  atoms.forEach((a, i) => spheres.setColorAt(i, C.set(colour(a.el)).lerp(W, keep && !keep.has(key3(a.p)) ? .74 : 0)));
+  atoms.forEach((a, i) => spheres.setColorAt(i, C.set(colour(a.el)).lerp(W, keep && !keep.has(a.k) ? .74 : 0)));
   spheres.instanceColor.needsUpdate = true;
   if (bondsMesh) { bondInfo.forEach(([i], k) => bondsMesh.setColorAt(k, C.set(colour(atoms[i].el)).lerp(W, keep ? .78 : 0))); bondsMesh.instanceColor.needsUpdate = true; }
 }
@@ -225,11 +242,11 @@ function mark() {
   if (!P.length) { tint(null); readout(t(st.tool === 'look' ? 'hintLook' : 'hintMeasure')); return; }
   const ion = ionOf;
   if (st.tool === 'look') {
-    const a = P[0], nb = neighbours(s, a), shown = new Set(atoms.map(x => key3(x.p)));
-    tint(new Set([key3(a.p), ...nb.map(n => key3(n.p))]));
+    const a = P[0], nb = neighbours(s, a), shown = new Set(atoms.map(x => x.k));
+    tint(new Set([a.k, ...nb.map(n => n.k)]));
     halo(a.p, drawR(a.el));
     for (const n of nb) {
-      if (!shown.has(key3(n.p))) { // neighbour in the next cell
+      if (!shown.has(n.k)) { // neighbour in the next cell
         const m = new THREE.Mesh(SPHERE, new THREE.MeshPhongMaterial({ color: colour(n.el), transparent: true, opacity: .6 }));
         m.position.copy(V(n.p)); m.scale.setScalar(drawR(n.el)); marks.add(m);
         reach = Math.max(reach, V(n.p).distanceTo(centre) + drawR(n.el));
@@ -243,7 +260,8 @@ function mark() {
       return lang === 'en' ? `${d.length} ${ion(el)} at ${D} nm` : `${ion(el)} ${d.length} ตัว ที่ระยะ ${D} nm`;
     }).join(lang === 'en' ? ' and ' : ' และ ');
     const full = s.cn.find(c => c[0] === a.el)?.[1], short = s.edge && nb.length < full;
-    readout(`${ion(a.el)}: ${parts}, CN = ${nb.length}${short ? ' ' + t('cut') : ''}`, true);
+    if (!nb.length) readout(`${ion(a.el)}: CN = 0`, true);
+    else readout(`${ion(a.el)}: ${parts}, CN = ${nb.length}${short ? ' ' + t('cut') : ''}`, true);
   } else {
     tint(null); P.forEach(a => halo(a.p, drawR(a.el)));
     for (let i = 1; i < P.length; i++) { const l = stick(V(P[i - 1].p), V(P[i].p), .07, '#5a3d9e', { depthTest: false, transparent: true }); l.renderOrder = 5; marks.add(l); }
@@ -286,7 +304,7 @@ function go(q, jump) {
 function rotate(dx, dy) { tween = null; root.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(dy, dx, 0))); dirty = true; }
 function setZoom(z) { zoom = Math.min(6, Math.max(.4, z)); dirty = true; }
 
-const goalR = () => Math.max(radius * (st.s.lattice || st.s.box ? .9 : 1.06), reach > radius ? reach * 1.14 : 0);
+const goalR = () => Math.max(radius * (st.s.mine && st.s.lattice ? 1 : st.s.lattice || st.s.box ? .9 : 1.06), reach > radius ? reach * 1.14 : 0);
 function frame(w, h, target) {
   const aspect = w / h, half = Math.min(1, aspect), R = fitR / zoom;
   const tan = Math.tan(camP.fov * Math.PI / 360), d = Math.max(R / (Math.sin(Math.atan(tan * half))), reach * 1.02 + .2);
@@ -354,23 +372,53 @@ const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.crea
 const press = (box, v) => $(box).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
 
 function drawList() {
-  $('list').replaceChildren(...GROUPS.flatMap(g => [el('h2', { textContent: tr(g.name) }), ...STRUCTURES.filter(s => s.group === g.id).map(s => {
-    const b = el('button', { type: 'button', onclick: () => { history.replaceState(null, '', '#' + s.id); choose(s); } }, ...(s.f === 'C' ? [el('b', { textContent: tr(s.name) })] : [el('b', { textContent: s.f }), el('span', { textContent: tr(s.name) })]));
+  const open = el('button', { type: 'button', id: 'open', onclick: () => $('file').click() }, el('b', { textContent: t('open') }), el('span', { textContent: t('openHint') }));
+  const groups = mine.length ? [{ id: 'mine', name: { th: TEXT.mine[0], en: TEXT.mine[1] } }, ...GROUPS] : GROUPS;
+  $('list').replaceChildren(open, ...groups.flatMap(g => [el('h2', { textContent: tr(g.name) }), ...[...mine, ...STRUCTURES].filter(s => s.group === g.id).map(s => {
+    const b = el('button', { type: 'button', onclick: () => choose(s, true) }, ...(s.f === 'C' ? [el('b', { textContent: tr(s.name) })] : [el('b', { textContent: s.f }), el('span', { textContent: tr(s.name) })]));
     b.setAttribute('aria-current', s === st.s); return b;
   })]));
 }
+function siteList(els) {
+  const ion = ionOf;
+  return el('ul', { className: 'sites' }, ...els.map(e => {
+    const i = el('i'); i.style.background = colour(e);
+    const b = el('button', { type: 'button', onclick: () => { st.hidden.has(e) ? st.hidden.delete(e) : st.hidden.add(e); b.setAttribute('aria-pressed', !st.hidden.has(e)); build(); } }, i, el('b', { textContent: ion(e) }), el('small', { textContent: `r = ${nm(realR(e))} nm` }));
+    b.setAttribute('aria-pressed', !st.hidden.has(e)); return el('li', {}, b);
+  }));
+}
+function drawMine() { // panel for a file the visitor opened
+  const s = st.s, dl = el('dl'), row = (k, v) => v && dl.append(el('dt', { textContent: t(k) }), el('dd', { textContent: v })), L = s.lattice, n = (s.mol || s.atoms).length;
+  row('sg', s.sg);
+  if (L) {
+    row('abc', [`a = ${nm(L.a)}`, `b = ${nm(L.b)}`, `c = ${nm(L.c)} nm`].join(', '));
+    row('angles', `α = ${L.alpha.toFixed(1)}°, β = ${L.beta.toFixed(1)}°, γ = ${L.gamma.toFixed(1)}°`);
+    const [a, b, c] = L.vec.map(V); row('vol', `${Math.abs(a.dot(b.clone().cross(c)) / 1000).toFixed(4)} nm³`);
+  }
+  row(L ? 'inCell' : 'inMol', s.els.length > 1 ? `${n} (${s.els.map(e => `${e} ${s.count0[e]}`).join(', ')})` : String(n));
+  row('cn', s.cn.map(([e, c]) => (s.els.length > 1 ? `${e} ${c}` : c)).join(', '));
+  const redo = () => { resetNeighbours(s); s.cn = coordination(s); const y = $('info').scrollTop, f = document.activeElement?.id; drawInfo(); build(); $('info').scrollTop = y; if (f) $(f)?.focus(); };
+  const bonds = el('div', { className: 'pairs' }, ...[...s.pairs].sort((p, q) => q.on - p.on).map((p, i) => {
+    const name = `${p.a}–${p.b}`, on = el('input', { type: 'checkbox', checked: p.on, id: `on-${name}`, onchange: () => { p.on = on.checked; redo(); } });
+    const max = el('input', { type: 'number', id: `max-${name}`, min: 0, max: .6, step: .005, value: (p.max / 10).toFixed(3), onchange: () => { const v = Math.min(6, Math.max(0, parseFloat(max.value) * 10)); if (v >= 0) { p.max = v; p.on = v > 0; redo(); } } });
+    max.setAttribute('aria-label', `${name}: ${t('bondT')}`);
+    return el('div', {}, el('label', {}, on, name), max);
+  }));
+  const out = [el('h2', { textContent: s.f }), el('p', { className: 'file', textContent: s.name }), ...s.notes.map(k => el('p', { className: 'note', textContent: t('n_' + k) })), dl, el('h3', { textContent: t('sites') }), siteList(s.els)];
+  if (s.els.length > 1) out.push(el('p', { className: 'hint', textContent: t('toggle') }));
+  if (s.pairs.length) out.push(el('h3', { textContent: t('bondT') }), bonds, el('p', { className: 'hint', textContent: t('bondHint') }));
+  out.push(el('p', { className: 'src', textContent: `${t(s.metal ? 'radM' : 'radI')}. ${t('local')}` }), el('button', { type: 'button', className: 'plain', textContent: t('closeFile'), onclick: () => { mine.splice(mine.indexOf(s), 1); choose(mine[0] || STRUCTURES.find(x => x.id === 'NaCl'), true); } }));
+  $('info').replaceChildren(...out);
+}
 function drawInfo() {
+  if (st.s.mine) return drawMine();
   const s = st.s, dl = el('dl'), row = (k, v) => v && dl.append(el('dt', { textContent: t(k) }), el('dd', { textContent: v }));
   const ion = ionOf;
   row('cn', s.cn.map(([e, n]) => (s.cn.length > 1 ? `${ion(e)} ${n}` : `${n}`)).join(', '));
   if (s.lattice) row('cell1', s.lattice.gamma === 90 ? `a = ${nm(s.lattice.a)} nm` : `a = ${nm(s.lattice.a)}, c = ${nm(s.lattice.c)} nm`);
   row('n', s.n); row('perCell', tr(s.perCell)); row('apf', s.apf); row('packing', tr(s.packing)); row(s.metal ? 'touchM' : 'touch', tr(s.touch));
   const els = [...new Set((s.mol || s.atoms).map(a => a[0]))], carbon = els[0] === 'C';
-  const sites = el('ul', { className: 'sites' }, ...els.map(e => {
-    const i = el('i'); i.style.background = colour(e);
-    const b = el('button', { type: 'button', onclick: () => { st.hidden.has(e) ? st.hidden.delete(e) : st.hidden.add(e); b.setAttribute('aria-pressed', !st.hidden.has(e)); build(); } }, i, el('b', { textContent: ion(e) }), el('small', { textContent: `r = ${nm(realR(e))} nm` }));
-    b.setAttribute('aria-pressed', !st.hidden.has(e)); return el('li', {}, b);
-  }));
+  const sites = siteList(els);
   const out = [el('h2', { textContent: s.f === 'C' ? tr(s.name) : s.f }), el('p', { textContent: s.f === 'C' ? 'C' : tr(s.name) }), el('p', { textContent: tr(s.text) }), dl,
     el('h3', { textContent: t('sites') }), sites];
   if (els.length > 1) out.push(el('p', { className: 'hint', textContent: t('toggle') }));
@@ -390,7 +438,8 @@ function drawBar() {
   const s = st.s, reps = s.reps || [];
   $('repBox').hidden = !reps.length;
   $('rep').replaceChildren(...reps.map((r, i) => { const b = el('button', { type: 'button', textContent: r === 'prism' ? t('prism') : r.join('×'), onclick: () => { st.rep = i; press('rep', i); build(); } }); b.dataset.v = i; return b; }));
-  const dirs = s.mol ? [] : s.lattice.gamma === 90 ? [['a', [1, 0, 0]], ['b', [0, 1, 0]], ['c', [0, 0, 1]], ['[110]', [1, 1, 0]], ['[111]', [1, 1, 1]]] : [['a', [1, 0, 0]], ['c', [0, 0, 1]]];
+  const L = s.lattice, vec = L && latticeVectors(L), near = (a, b) => Math.abs(a - b) < 1e-3, cubic = L && L.gamma && near(L.gamma, 90) && near(L.alpha ?? 90, 90) && near(L.beta ?? 90, 90) && near(L.a, L.b) && near(L.a, L.c);
+  const dirs = !L ? [] : [['a', vec[0]], ['b', vec[1]], ['c', vec[2]], ...(cubic ? [['[110]', [1, 1, 0]], ['[111]', [1, 1, 1]]] : [])];
   if (s.mol) dirs.push(['x', [1, 0, 0]], ['y', [0, 1, 0]], ['z', [0, 0, 1]]);
   $('view').replaceChildren(el('button', { type: 'button', textContent: t('reset'), onclick: () => home() }), ...dirs.map(([n, d]) => el('button', { type: 'button', textContent: n, className: n[0] === '[' ? 'miller' : '', onclick: () => { pan.set(0, 0); go(orient(d)); } })));
   const noPoly = !s.poly.length && !s.faces, pb = $('style').querySelector('[data-v=poly]'); pb.hidden = noPoly;
@@ -404,7 +453,8 @@ function words() {
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
   drawList(); drawInfo(); drawBar(); mark();
 }
-function choose(s) {
+function choose(s, link) {
+  notice(''); if (s.mine) history.replaceState(null, '', location.pathname + location.search); else if (link) history.replaceState(null, '', '#' + s.id);
   st.s = s; st.rep = s.rep || 0; st.hidden.clear(); st.style = s.style || (st.s0Style ?? 'ball');
   drawList(); drawInfo(); drawBar(); buildTriad(); build(); fitR = goalR(); home(true);
   const cur = $('list').querySelector('[aria-current=true]'), L = $('list'); // keep the chosen item in view
@@ -425,6 +475,24 @@ $('png').onclick = () => {
   cv.toBlob(b => { const a = el('a', { href: URL.createObjectURL(b), download: `${st.s.id}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
   renderer.setPixelRatio(pr); renderer.setSize(w, h, false); dirty = true;
 };
+// ---------- opening files ----------
+function notice(text) { $('notice').textContent = text; $('notice').hidden = !text; }
+async function openFiles(files) {
+  let last = null, bad = '';
+  for (const f of files) {
+    try {
+      if (f.size > 3e7) throw Object.assign(new Error(), { code: 'tooBig', detail: 4000 });
+      const s = readStructure(f.name, await f.text()), i = mine.findIndex(m => m.name === s.name); if (i >= 0) mine[i] = s; else mine.push(s); last = s;
+    } catch (e) { if (!e.code) console.error(e); bad = `${f.name}: ${t('e_' + (TEXT['e_' + e.code] ? e.code : 'unknown'))}${e.detail ? ' ' + e.detail : ''}`; }
+  }
+  if (last) choose(last); if (bad) notice(bad);
+}
+$('file').onchange = e => { openFiles([...e.target.files]); e.target.value = ''; };
+let depth = 0; const hasFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
+addEventListener('dragenter', e => { if (hasFile(e)) { depth++; $('drop').hidden = false; } });
+addEventListener('dragleave', e => { if (hasFile(e) && --depth <= 0) { depth = 0; $('drop').hidden = true; } });
+addEventListener('dragover', e => { if (hasFile(e)) e.preventDefault(); });
+addEventListener('drop', e => { if (!hasFile(e)) return; e.preventDefault(); depth = 0; $('drop').hidden = true; openFiles([...e.dataTransfer.files]); });
 const fromHash = () => STRUCTURES.find(s => s.id.toLowerCase() === location.hash.slice(1).toLowerCase());
 addEventListener('hashchange', () => { const s = fromHash(); if (s) choose(s); });
 

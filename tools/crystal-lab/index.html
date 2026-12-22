@@ -23,6 +23,7 @@
   <div id="stage">
     <canvas id="gl" tabindex="0"></canvas>
     <p id="readout" role="status"></p>
+    <p id="notice" role="alert" hidden></p>
     <p id="fail" hidden data-t="fail"></p>
   </div>
   <div id="bar">
@@ -44,6 +45,8 @@
 </section>
 
 <aside id="info" aria-live="off"></aside>
+<input type="file" id="file" multiple hidden>
+<div id="drop" hidden><p data-t="drop"></p></div>
 <noscript>หน้านี้ต้องเปิด JavaScript / This page needs JavaScript.</noscript>
 <script type="module" src="app.js"></script>
 </body>

@@ -246,6 +246,7 @@ export const STRUCTURES = [
 ];
 
 export function latticeVectors(L) {
+  if (L.vec) return L.vec;
   const g = L.gamma * Math.PI / 180;
   return [[L.a, 0, 0], [L.b * Math.cos(g), L.b * Math.sin(g), 0], [0, 0, L.c]];
 }
@@ -272,35 +273,57 @@ export function cellPlanes(s, rep) {
 // Atoms shown for a block of cells, including those on the far faces (as in textbook unit cells).
 // With `rOf`, atoms centred outside are added when their sphere reaches into the block (for the cut view).
 export function buildAtoms(s, rep = [1, 1, 1], rOf) {
-  if (s.mol) return s.mol.map(([el, ...p]) => ({ el, p }));
+  if (s.mol) return s.mol.map(([el, ...p], b) => ({ el, p, b, k: String(b) }));
   const vec = latticeVectors(s.lattice), faces = cellPlanes(s, rep), out = [];
   const lo = rep === 'prism' ? [-2, -2, 0] : [0, 0, 0], hi = rep === 'prism' ? [2, 2, 1] : rep;
   const range = m => { const r = []; for (let i = lo[m] - 1; i <= hi[m] + 1; i++) r.push(i); return r; };
-  for (const [el, ...f] of s.atoms) for (const i of range(0)) for (const j of range(1)) for (const k of range(2)) {
+  // b = index in the cell, t = which cell, k = a name that is the same however the position was reached
+  s.atoms.forEach(([el, ...f], b) => { for (const i of range(0)) for (const j of range(1)) for (const k of range(2)) {
     const g = [f[0] + i, f[1] + j, f[2] + k], p = toCart(vec, g);
     const depth = Math.min(...faces.map(q => q.n[0] * p[0] + q.n[1] * p[1] + q.n[2] * p[2] + q.d));
-    if (depth > (rOf ? .02 - rOf(el) : -1e-3)) out.push({ el, f: g, p });
-  }
+    if (depth > (rOf ? .02 - rOf(el) : -(s.tol ?? 1e-3))) out.push({ el, f: g, p, b, t: [i, j, k], k: `${b}:${i},${j},${k}` });
+  } });
   return out;
 }
 
-export function pairRule(s, a, b) { return s.pairs.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a)); }
+export function pairRule(s, a, b) { return s.pairs.find(r => r.on !== false && ((r.a === a && r.b === b) || (r.a === b && r.b === a))); }
 
-// Nearest neighbours in the infinite crystal (or in the molecule).
-export function neighbours(s, atom) {
-  const out = [];
-  const test = (el, p, f) => {
-    const r = pairRule(s, atom.el, el); if (!r) return;
-    const d = dist(p, atom.p);
-    if (d > .1 && d < r.max) out.push({ el, p, f, d, draw: r.draw !== false });
-  };
-  if (s.mol) { s.mol.forEach(([el, ...p]) => test(el, p)); return out; }
-  const vec = latticeVectors(s.lattice), base = atom.f.map(Math.floor);
-  for (const [el, ...f] of s.atoms) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) {
-    const g = [f[0] + i + base[0], f[1] + j + base[1], f[2] + k + base[2]];
-    test(el, toCart(vec, g), g);
+// Neighbour table: for each atom of the cell, everything closer than its pair's limit in the infinite crystal
+// (or in the molecule). Built once per structure with a grid search, so large cells stay quick.
+const tables = new WeakMap();
+export function resetNeighbours(s) { tables.delete(s); }
+function table(s) {
+  if (tables.has(s)) return tables.get(s);
+  const cut = Math.max(0, ...s.pairs.filter(r => r.on !== false).map(r => r.max)), images = [], base = [];
+  if (s.mol) s.mol.forEach(([el, ...p], b) => { base.push({ el, p, b }); images.push({ el, p, b }); });
+  else if (cut) {
+    const vec = latticeVectors(s.lattice), h = cellPlanes(s, [1, 1, 1]).filter((q, i) => i % 2).map(q => q.d), m = h.map(x => cut / x + 1e-6);
+    s.atoms.forEach(([el, ...f], b) => {
+      base.push({ el, p: toCart(vec, f), b });
+      const lo = f.map((v, i) => Math.ceil(-m[i] - v)), hi = f.map((v, i) => Math.floor(1 + m[i] - v));
+      for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) images.push({ el, p: toCart(vec, [f[0] + i, f[1] + j, f[2] + k]), b, t: [i, j, k] });
+    });
   }
-  return out;
+  const out = (s.mol || s.atoms).map(() => []);
+  if (cut) {
+    const grid = new Map(), bin = p => p.map(v => Math.floor(v / cut));
+    for (const q of images) { const k = bin(q.p).join(); (grid.get(k) || grid.set(k, []).get(k)).push(q); }
+    for (const a of base) {
+      const [x, y, z] = bin(a.p);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const q of grid.get([x + i, y + j, z + k].join()) || []) {
+        const r = pairRule(s, a.el, q.el); if (!r) continue;
+        const d = dist(a.p, q.p); if (d > .1 && d < r.max) out[a.b].push({ el: q.el, b: q.b, t: q.t, v: q.p.map((c, n) => c - a.p[n]), d, draw: r.draw !== false });
+      }
+    }
+  }
+  tables.set(s, out); return out;
+}
+export function neighbours(s, atom) {
+  return table(s)[atom.b].map(n => {
+    const o = { el: n.el, b: n.b, d: n.d, draw: n.draw, p: n.v.map((c, i) => c + atom.p[i]) };
+    if (s.mol) o.k = String(n.b); else { o.t = n.t.map((c, i) => c + atom.t[i]); o.k = `${n.b}:${o.t}`; }
+    return o;
+  });
 }
 
 // How the atoms of one cell are shared: corner 1/8, edge 1/4, face 1/2, inside 1.
