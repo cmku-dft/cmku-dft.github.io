@@ -398,7 +398,7 @@ function drawMine() { // panel for a file the visitor opened
   row(L ? 'inCell' : 'inMol', s.els.length > 1 ? `${n} (${s.els.map(e => `${e} ${s.count0[e]}`).join(', ')})` : String(n));
   row('cn', s.cn.map(([e, c]) => (s.els.length > 1 ? `${e} ${c}` : c)).join(', '));
   const redo = () => { resetNeighbours(s); s.cn = coordination(s); const y = $('info').scrollTop, f = document.activeElement?.id; drawInfo(); build(); $('info').scrollTop = y; if (f) $(f)?.focus(); };
-  const bonds = el('div', { className: 'pairs' }, ...[...s.pairs].sort((p, q) => q.on - p.on).map((p, i) => {
+  const bonds = el('div', { className: 'pairs' }, ...s.pairs.map(p => {
     const name = `${p.a}–${p.b}`, on = el('input', { type: 'checkbox', checked: p.on, id: `on-${name}`, onchange: () => { p.on = on.checked; redo(); } });
     const max = el('input', { type: 'number', id: `max-${name}`, min: 0, max: .6, step: .005, value: (p.max / 10).toFixed(3), onchange: () => { const v = Math.min(6, Math.max(0, parseFloat(max.value) * 10)); if (v >= 0) { p.max = v; p.on = v > 0; redo(); } } });
     max.setAttribute('aria-label', `${name}: ${t('bondT')}`);

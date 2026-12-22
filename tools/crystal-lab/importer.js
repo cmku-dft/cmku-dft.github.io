@@ -171,6 +171,7 @@ function guessPairs(s, els) {
   // sulfate, phosphate, carbonate and similar: the metal bonds to the O, not to the central atom
   const oxo = e => s.pairs.some(p => p.on && ((p.a === e && 'O F'.includes(p.b)) || (p.b === e && 'O F'.includes(p.a))));
   for (const p of s.pairs) { const x = isMetal(p.a) ? p.b : p.a; if (isMetal(p.a) !== isMetal(p.b) && ['B', 'C', 'Si', 'P', 'S', 'Se', 'As', 'Ge', 'Sb', 'Te'].includes(x) && oxo(x)) p.on = false; }
+  s.pairs.sort((p, q) => q.on - p.on); // drawn bonds first; the order then stays put
   resetNeighbours(s);
 }
 export function coordination(s) { // [element, 'lowest–highest CN'] over the atoms of the cell
