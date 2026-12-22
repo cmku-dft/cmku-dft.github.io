@@ -28,8 +28,8 @@ header button { background: none; border: 1px solid #fff; border-radius: 4px; pa
 header :focus-visible { outline-color: #fff; }
 
 #list { grid-area: list; background: var(--side); overflow-y: auto; padding: 6px 0 20px; }
-#list h2 { font-size: 14px; font-weight: 400; color: var(--soft); margin: 14px 20px 2px; }
-#list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 20px; line-height: 1.35; }
+#list h2 { font-size: 14px; font-weight: 400; color: var(--soft); margin: 9px 20px 1px; }
+#list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 20px; line-height: 1.35; }
 #list button b { font-weight: 600; font-size: 18px; margin-right: 8px; }
 #list button span { font-size: 15px; }
 #list button:hover { background: #e0e6ed; }

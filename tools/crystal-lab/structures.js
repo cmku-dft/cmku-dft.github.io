@@ -19,6 +19,7 @@ export const ELEMENTS = {
   Al: { ion: 'Al³⁺', r: 0.53, color: '#6ba6d6' },
   Si: { ion: 'Si⁴⁺', r: 0.40, color: '#3f66b8' },
   C:  { ion: 'C', r: 0.77, color: '#50565f' },
+  Fe: { ion: 'Fe', r: 1.2412, color: '#b5653a' },
 };
 
 const FCC = [[0, 0, 0], [0, .5, .5], [.5, 0, .5], [.5, .5, 0]];
@@ -76,6 +77,7 @@ const C60 = c60();
 const T = (th, en) => ({ th, en });
 
 export const GROUPS = [
+  { id: 'M', name: T('โลหะ', 'Metals') },
   { id: 'AX', name: T('สารประกอบ AX', 'AX compounds') },
   { id: 'AmXp', name: T('AₘXₚ และ AₘBₙXₚ', 'AₘXₚ and AₘBₙXₚ') },
   { id: 'Si', name: T('ซิลิเกต', 'Silicates') },
@@ -83,7 +85,44 @@ export const GROUPS = [
 ];
 
 // pairs: neighbour rule per element pair; draw:false = counted as neighbours but no stick is drawn.
+// Metals: r = half the nearest-neighbour distance, ion = symbol without a charge.
 export const STRUCTURES = [
+  {
+    id: 'BCC', group: 'M', metal: true, f: 'BCC', name: T('เหล็ก α (เฟอร์ไรต์)', 'α iron (ferrite)'),
+    lattice: cubic(2.8665), atoms: [['Fe', 0, 0, 0], ['Fe', .5, .5, .5]],
+    pairs: [{ a: 'Fe', b: 'Fe', max: 2.7 }], poly: [], reps: CUBE_REPS, cn: [['Fe', 8]], perCell: 2, apf: 0.68, r: { Fe: 1.2412 },
+    touch: T('ตามเส้นทแยงมุมลูกบาศก์', 'Along the body diagonal'),
+    text: T('อะตอมชนิดเดียวกันอยู่ที่มุมทั้งแปดและกลางเซลล์ เหล็กบริสุทธิ์มีโครงสร้างนี้ที่อุณหภูมิห้องจนถึง 912 °C แท่งเชื่อมคู่อะตอมที่สัมผัสกัน ไม่ใช่พันธะที่มีทิศทาง',
+      'The same kind of atom at the eight corners and at the centre. Pure iron has this structure from room temperature up to 912 °C. The sticks join atoms that touch; they are not directional bonds.'),
+    also: 'Cr, Mo, W, Ta', src: 'Wyckoff, Crystal Structures 1, 7 (1963), COD 9008536',
+  },
+  {
+    id: 'FCC', group: 'M', metal: true, f: 'FCC', name: T('เหล็ก γ (ออสเทนไนต์)', 'γ iron (austenite)'),
+    lattice: cubic(3.639), atoms: fcc('Fe', [[0, 0, 0]]),
+    pairs: [{ a: 'Fe', b: 'Fe', max: 3.0 }], poly: [], reps: CUBE_REPS, cn: [['Fe', 12]], perCell: 4, apf: 0.74, r: { Fe: 1.2866 },
+    touch: T('ตามเส้นทแยงมุมของหน้า', 'Along the face diagonal'),
+    text: T('อะตอมอยู่ที่มุมและกลางหน้าทุกหน้า เหล็กบริสุทธิ์เปลี่ยนจาก BCC เป็นโครงสร้างนี้ระหว่าง 912 ถึง 1394 °C ค่าแลตทิซในหน้านี้วัดที่ 923 °C แท่งเชื่อมคู่อะตอมที่สัมผัสกัน ไม่ใช่พันธะที่มีทิศทาง',
+      'Atoms at the corners and at the centre of every face. Pure iron changes from BCC to this structure between 912 and 1394 °C; the lattice constant here was measured at 923 °C. The sticks join atoms that touch; they are not directional bonds.'),
+    also: 'Al, Cu, Ni, Ag, Au, Pt, Pb', src: 'Basinski et al., Proc. R. Soc. A 229, 459 (1955), COD 9012707',
+  },
+  {
+    id: 'Al', group: 'M', metal: true, f: 'FCC', name: T('อะลูมิเนียม', 'Aluminium'), ion: { Al: 'Al' },
+    lattice: cubic(4.04958), atoms: fcc('Al', [[0, 0, 0]]),
+    pairs: [{ a: 'Al', b: 'Al', max: 3.3 }], poly: [], reps: CUBE_REPS, cn: [['Al', 12]], perCell: 4, apf: 0.74, r: { Al: 1.4317 },
+    touch: T('ตามเส้นทแยงมุมของหน้า', 'Along the face diagonal'),
+    text: T('FCC เช่นเดียวกับเหล็ก γ แต่เซลล์ใหญ่กว่า อะลูมิเนียมเป็น FCC ที่อุณหภูมิห้องและคงเป็น FCC จนหลอมเหลว',
+      'FCC like γ iron but with a larger cell. Aluminium is FCC at room temperature and stays FCC until it melts.'),
+    also: 'Cu, Ni, Ag, Au, Pt, Pb, Fe-γ', src: 'Wyckoff, Crystal Structures 1, 7 (1963), COD 9008460',
+  },
+  {
+    id: 'HCP', group: 'M', metal: true, f: 'HCP', name: T('แมกนีเซียม', 'Magnesium'), ion: { Mg: 'Mg' },
+    lattice: { a: 3.20927, b: 3.20927, c: 5.21033, gamma: 120 }, atoms: [['Mg', 0, 0, 0], ['Mg', 2 / 3, 1 / 3, .5]],
+    pairs: [{ a: 'Mg', b: 'Mg', max: 3.6 }], poly: [], reps: ['prism', [1, 1, 1], [3, 3, 2]], cn: [['Mg', 12]], perCell: T('6 (เซลล์หกเหลี่ยม)', '6 (hexagonal cell)'), apf: 0.74, r: { Mg: 1.6 },
+    count: '12×⅙ + 2×½ + 3 = 6', touch: T('ในระนาบฐาน และกับชั้นถัดไป', 'In the basal plane and to the next layer'),
+    text: T('ชั้นอะตอมเรียงชิดซ้อนสลับกันแบบ ABAB… ตามแกน c แต่ละอะตอมมีเพื่อนบ้าน 6 ตัวในชั้นเดียวกัน 3 ตัวชั้นบน และ 3 ตัวชั้นล่าง แมกนีเซียมมี c/a = 1.624 ใกล้ค่าอุดมคติ 1.633 ระยะสองกลุ่มจึงต่างกันเล็กน้อย เลือก 1×1×1 เพื่อดูเซลล์หน่วยเล็กที่มี 2 อะตอม',
+      'Close-packed layers stacked ABAB… along c. Each atom has 6 neighbours in its own layer, 3 above and 3 below. Magnesium has c/a = 1.624, close to the ideal 1.633, so the two groups of distances differ slightly. Choose 1×1×1 for the small unit cell with 2 atoms.'),
+    also: 'Ti-α, Zn, Co, Cd', src: 'Wyckoff, Crystal Structures 1, 7 (1963), COD 9008506',
+  },
   {
     id: 'NaCl', group: 'AX', f: 'NaCl', name: T('เกลือหิน', 'Rock salt'),
     lattice: cubic(5.6401), atoms: [...fcc('Cl', [[0, 0, 0]]), ...fcc('Na', [[.5, .5, .5]])],
@@ -212,13 +251,35 @@ export function latticeVectors(L) {
 }
 export function toCart(vec, f) { return [0, 1, 2].map(i => f[0] * vec[0][i] + f[1] * vec[1][i] + f[2] * vec[2][i]); }
 
+// Faces of the drawn block as inward unit normals n and offsets d (inside: n.p + d >= 0).
+// rep is [i, j, k] cells, or 'prism' for the hexagonal cell of HCP metals.
+export function cellPlanes(s, rep) {
+  const vec = latticeVectors(s.lattice), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], out = [];
+  if (rep === 'prism') {
+    const h = s.lattice.a * Math.sqrt(3) / 2;
+    for (let i = 0; i < 6; i++) { const g = (i * 60 + 30) * Math.PI / 180; out.push({ n: [-Math.cos(g), -Math.sin(g), 0], d: h }); }
+    return [...out, { n: [0, 0, 1], d: 0 }, { n: [0, 0, -1], d: s.lattice.c }];
+  }
+  vec.forEach((v, i) => {
+    const p = vec[(i + 1) % 3], q = vec[(i + 2) % 3];
+    let n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const len = Math.hypot(...n) * Math.sign(dot(n, v)); n = n.map(x => x / len);
+    out.push({ n, d: 0 }, { n: n.map(x => -x), d: dot(n, v) * rep[i] });
+  });
+  return out;
+}
+
 // Atoms shown for a block of cells, including those on the far faces (as in textbook unit cells).
-export function buildAtoms(s, rep = [1, 1, 1]) {
+// With `rOf`, atoms centred outside are added when their sphere reaches into the block (for the cut view).
+export function buildAtoms(s, rep = [1, 1, 1], rOf) {
   if (s.mol) return s.mol.map(([el, ...p]) => ({ el, p }));
-  const vec = latticeVectors(s.lattice), out = [], e = 1e-4;
-  for (const [el, ...f] of s.atoms) for (let i = 0; i <= rep[0]; i++) for (let j = 0; j <= rep[1]; j++) for (let k = 0; k <= rep[2]; k++) {
-    const g = [f[0] + i, f[1] + j, f[2] + k];
-    if (g.every((v, m) => v <= rep[m] + e)) out.push({ el, f: g, p: toCart(vec, g) });
+  const vec = latticeVectors(s.lattice), faces = cellPlanes(s, rep), out = [];
+  const lo = rep === 'prism' ? [-2, -2, 0] : [0, 0, 0], hi = rep === 'prism' ? [2, 2, 1] : rep;
+  const range = m => { const r = []; for (let i = lo[m] - 1; i <= hi[m] + 1; i++) r.push(i); return r; };
+  for (const [el, ...f] of s.atoms) for (const i of range(0)) for (const j of range(1)) for (const k of range(2)) {
+    const g = [f[0] + i, f[1] + j, f[2] + k], p = toCart(vec, g);
+    const depth = Math.min(...faces.map(q => q.n[0] * p[0] + q.n[1] * p[1] + q.n[2] * p[2] + q.d));
+    if (depth > (rOf ? .02 - rOf(el) : -1e-3)) out.push({ el, f: g, p });
   }
   return out;
 }

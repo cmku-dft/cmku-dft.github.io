@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ELEMENTS, GROUPS, STRUCTURES, buildAtoms, neighbours, countCell, latticeVectors, toCart, hullFaces, dist } from './structures.js';
+import { ELEMENTS, GROUPS, STRUCTURES, buildAtoms, cellPlanes, neighbours, countCell, latticeVectors, toCart, hullFaces, dist } from './structures.js';
 
 const TEXT = {
-  tagline: ['โครงสร้างผลึก 3 มิติ วัสดุศาสตร์ II สัปดาห์ที่ 5', '3D crystal structures, Materials Science II, week 5'],
+  tagline: ['โครงสร้างผลึก 3 มิติ วัสดุศาสตร์ II สัปดาห์ที่ 4 และ 5', '3D crystal structures, Materials Science II, weeks 4 and 5'],
   fail: ['เบราว์เซอร์นี้แสดงภาพ 3 มิติไม่ได้ ลองเปิด WebGL หรือใช้ Chrome, Edge, Safari รุ่นใหม่', 'This browser cannot show 3D graphics. Turn on WebGL or use a recent Chrome, Edge or Safari.'],
   style: ['แบบภาพ', 'Style'], ball: ['ลูกบอล–แท่ง', 'Ball and stick'], fill: ['ทรงกลมเต็มขนาด', 'Space filling'], poly: ['รูปทรงหลายหน้า', 'Polyhedra'],
   cells: ['จำนวนเซลล์', 'Cells'], tool: ['เมื่อแตะอะตอม', 'Tap an atom to'], look: ['ดูเพื่อนบ้าน', 'See neighbours'], measure: ['วัดระยะ/มุม', 'Measure'],
@@ -12,11 +12,14 @@ const TEXT = {
   hintLook: ['ลากเพื่อหมุน เลื่อนล้อหรือถ่างนิ้วเพื่อซูม แตะอะตอมเพื่อดูเพื่อนบ้าน', 'Drag to rotate, scroll or pinch to zoom, tap an atom to see its neighbours'],
   hintMeasure: ['แตะ 2 อะตอมเพื่อวัดระยะ แตะตัวที่ 3 เพื่อวัดมุมที่อะตอมตัวกลาง', 'Tap 2 atoms for the distance, a 3rd for the angle at the middle atom'],
   cn: ['เลขโคออร์ดิเนชัน', 'Coordination'], cell1: ['ค่าคงตัวแลตทิซ', 'Lattice constant'], n: ['หน่วยสูตรต่อเซลล์ n′', 'Formula units n′'], perCell: ['อะตอมต่อเซลล์', 'Atoms per cell'],
-  packing: ['การเรียงแอนไอออน', 'Anion packing'], touch: ['แนวที่ไอออนสัมผัส', 'Ions touch'], sites: ['อะตอมในภาพ', 'Atoms shown'], toggle: ['แตะเพื่อซ่อนหรือแสดง', 'Tap to hide or show'],
+  packing: ['การเรียงแอนไอออน', 'Anion packing'], touch: ['แนวที่ไอออนสัมผัส', 'Ions touch'], touchM: ['แนวที่อะตอมสัมผัส', 'Atoms touch'], apf: ['แฟกเตอร์การบรรจุ APF', 'Packing factor APF'], prism: ['หกเหลี่ยม', 'Hexagonal'],
+  countP: ['นับอะตอมในเซลล์หกเหลี่ยม', 'Counting atoms in the hexagonal cell'], countPHint: ['มุมนับ ⅙ กลางฐานนับ ½ ภายในนับ 1', 'Corner ⅙, centre of base ½, inside 1'],
+  sites: ['อะตอมในภาพ', 'Atoms shown'], toggle: ['แตะเพื่อซ่อนหรือแสดง', 'Tap to hide or show'],
   count: ['นับอะตอมในหนึ่งเซลล์', 'Counting atoms in one cell'], countHint: ['มุมนับ ⅛ ขอบ ¼ หน้า ½ ภายในนับ 1', 'Corner ⅛, edge ¼, face ½, inside 1'],
   also: ['สารอื่นที่มีโครงสร้างนี้', 'Same structure'], src: ['ข้อมูลโครงสร้าง', 'Structure data'],
   rad: ['รัศมีไอออน (CN 6) จาก Callister & Rethwisch, Table 12.3; Zn²⁺ จากปกใน', 'Ionic radii (CN 6): Callister & Rethwisch, Table 12.3; Zn²⁺ from the inside cover'],
   radC: ['รัศมีคาร์บอนเท่ากับครึ่งหนึ่งของความยาวพันธะ', 'Carbon radius is half the bond length'],
+  radM: ['รัศมีอะตอมเท่ากับครึ่งหนึ่งของระยะเพื่อนบ้านใกล้สุด', 'Atomic radius is half the nearest-neighbour distance'],
   cut: ['(อะตอมที่ขอบของแบบจำลอง เพื่อนบ้านจึงไม่ครบ)', '(edge of the model, so some neighbours are missing)'],
 };
 const $ = id => document.getElementById(id);
@@ -43,16 +46,17 @@ const triad = new THREE.Scene(), triadRoot = new THREE.Group(), triadCam = new T
 triad.add(triadRoot);
 if (renderer) { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.localClippingEnabled = true; renderer.autoClear = false; }
 
-const SPHERE = new THREE.SphereGeometry(1, 40, 28), CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
+const SPHERE = new THREE.SphereGeometry(1, 40, 28), DISC = new THREE.CircleGeometry(1, 56), CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
 const V = a => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0);
 let fitR = 5, reach = 5; // radius framed by the camera (eases to its goal), farthest thing drawn
 let atoms = [], spheres = null, bondsMesh = null, bondInfo = [], sprites = [], planes = [], localPlanes = [], centre = new THREE.Vector3(), radius = 5, zoom = 1, pan = new THREE.Vector2(), dirty = true, tween = null;
 
 function clear(g) {
-  g.traverse(o => { if (o.geometry && o.geometry !== SPHERE && o.geometry !== CYL) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  g.traverse(o => { if (o.geometry && o.geometry !== SPHERE && o.geometry !== DISC && o.geometry !== CYL) o.geometry.dispose(); if (o.material) o.material.dispose(); });
   g.clear();
 }
 const colour = el => ELEMENTS[el].color;
+const ionOf = el => st.s.ion?.[el] ?? ELEMENTS[el].ion;
 const realR = el => st.s.r?.[el] ?? ELEMENTS[el].r;
 function drawR(el) {
   if (st.style === 'fill') return realR(el);
@@ -60,6 +64,23 @@ function drawR(el) {
   return st.style === 'poly' ? r * .72 : r;
 }
 const BOND_R = .11;
+
+// Cut view: where a cell face slices a sphere, draw the exact disc, trimmed by the other faces.
+function addCuts() {
+  const M = new THREE.Matrix4(), white = new THREE.Color('#ffffff'), out = new THREE.Vector3(0, 0, 1);
+  const order = Object.keys(ELEMENTS).sort((a, b) => realR(b) - realR(a)); // overlapping ions: smaller one on top
+  localPlanes.forEach((pl, k) => {
+    const cut = atoms.map(a => ({ a, h: pl.distanceToPoint(V(a.p)) })).filter(o => Math.abs(o.h) < drawR(o.a.el) - .01);
+    if (!cut.length) return;
+    const m = new THREE.InstancedMesh(DISC, new THREE.MeshBasicMaterial({ clippingPlanes: planes.filter((p, i) => i !== k) }), cut.length);
+    const q = new THREE.Quaternion().setFromUnitVectors(out, pl.normal.clone().negate());
+    cut.forEach(({ a, h }, i) => {
+      const r = drawR(a.el), p = V(a.p).addScaledVector(pl.normal, -h - .004 - .002 * order.indexOf(a.el));
+      m.setMatrixAt(i, M.compose(p, q, new THREE.Vector3().setScalar(Math.sqrt(r * r - h * h)))); m.setColorAt(i, new THREE.Color(colour(a.el)).lerp(white, .4));
+    });
+    m.computeBoundingSphere(); model.add(m);
+  });
+}
 
 function placeCyl(m, a, b, r) {
   const d = new THREE.Vector3().subVectors(b, a), len = d.length();
@@ -97,21 +118,13 @@ function build() {
   clear(model); sprites = []; bondsMesh = null; spheres = null; bondInfo = [];
   const s = st.s, rep = s.mol ? null : s.reps[st.rep];
   const all = buildAtoms(s, rep || undefined);
-  atoms = all.filter(a => !st.hidden.has(a.el));
+  const clipping = !s.mol && st.style === 'fill' && opt('clip');
+  atoms = (clipping ? buildAtoms(s, rep, realR) : all).filter(a => !st.hidden.has(a.el));
   const box = new THREE.Box3().setFromPoints(all.map(a => V(a.p)));
-  if (rep) { const vec = latticeVectors(s.lattice); centre = V(toCart(vec, rep.map(n => n / 2))); } else if (s.mol) box.getCenter(centre);
+  if (rep === 'prism') centre = new THREE.Vector3(0, 0, s.lattice.c / 2); else if (rep) { const vec = latticeVectors(s.lattice); centre = V(toCart(vec, rep.map(n => n / 2))); } else if (s.mol) box.getCenter(centre);
   radius = Math.max(...all.map(a => V(a.p).distanceTo(centre) + realR(a.el) * .75));
 
-  const clipping = !s.mol && st.style === 'fill' && opt('clip');
-  localPlanes = [];
-  if (clipping) {
-    const vec = latticeVectors(s.lattice).map(V);
-    vec.forEach((v, i) => {
-      const n = new THREE.Vector3().crossVectors(vec[(i + 1) % 3], vec[(i + 2) % 3]).normalize(); if (n.dot(v) < 0) n.negate();
-      const h = n.dot(v) * rep[i];
-      localPlanes.push(new THREE.Plane(n.clone(), .002), new THREE.Plane(n.clone().negate(), h + .002));
-    });
-  }
+  localPlanes = clipping ? cellPlanes(s, rep).map(q => new THREE.Plane(V(q.n), q.d + .002)) : [];
   planes = localPlanes.map(p => p.clone());
 
   // polyhedra: cations keep all their anions, also those just outside the block
@@ -134,14 +147,12 @@ function build() {
   if (atoms.length) {
     const cp = clipping ? planes : null;
     spheres = new THREE.InstancedMesh(SPHERE, new THREE.MeshPhongMaterial({ shininess: 70, specular: '#4a4a4a', clippingPlanes: cp }), atoms.length);
-    // the back faces painted flat look like a solid cut surface
-    const caps = clipping ? new THREE.InstancedMesh(SPHERE, new THREE.MeshBasicMaterial({ side: THREE.BackSide, clippingPlanes: cp }), atoms.length) : null;
     atoms.forEach((a, i) => {
       M.compose(V(a.p), Q, new THREE.Vector3().setScalar(drawR(a.el)));
       spheres.setMatrixAt(i, M); spheres.setColorAt(i, C.set(colour(a.el)));
-      if (caps) { caps.setMatrixAt(i, M); caps.setColorAt(i, C.lerp(new THREE.Color('#ffffff'), .35)); }
     });
-    spheres.computeBoundingSphere(); model.add(spheres); if (caps) { caps.computeBoundingSphere(); model.add(caps); }
+    spheres.computeBoundingSphere(); model.add(spheres);
+    if (clipping) addCuts();
   }
 
   // bonds, each half in the colour of its atom
@@ -161,7 +172,10 @@ function build() {
   // cell frame
   if (opt('cell')) {
     const line = [], push = (p, q) => line.push(...p, ...q);
-    if (rep) {
+    if (rep === 'prism') {
+      const { a, c } = s.lattice, h = i => [a * Math.cos(i * Math.PI / 3), a * Math.sin(i * Math.PI / 3)];
+      for (let i = 0; i < 6; i++) { push([...h(i), 0], [...h(i + 1), 0]); push([...h(i), c], [...h(i + 1), c]); push([...h(i), 0], [...h(i), c]); }
+    } else if (rep) {
       const vec = latticeVectors(s.lattice), c = f => toCart(vec, f), [A, B, D] = rep;
       for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) push(c([i, j, 0]), c([i, j, D]));
       for (let i = 0; i <= A; i++) for (let k = 0; k <= D; k++) push(c([i, 0, k]), c([i, B, k]));
@@ -209,7 +223,7 @@ function readout(text, on) { const e = $('readout'), sp = document.createElement
 function mark() {
   clear(marks); const P = st.picked, s = st.s; dirty = true; reach = radius;
   if (!P.length) { tint(null); readout(t(st.tool === 'look' ? 'hintLook' : 'hintMeasure')); return; }
-  const ion = el => ELEMENTS[el].ion;
+  const ion = ionOf;
   if (st.tool === 'look') {
     const a = P[0], nb = neighbours(s, a), shown = new Set(atoms.map(x => key3(x.p)));
     tint(new Set([key3(a.p), ...nb.map(n => key3(n.p))]));
@@ -272,7 +286,7 @@ function go(q, jump) {
 function rotate(dx, dy) { tween = null; root.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(dy, dx, 0))); dirty = true; }
 function setZoom(z) { zoom = Math.min(6, Math.max(.4, z)); dirty = true; }
 
-const goalR = () => Math.max(radius * (st.s.lattice || st.s.box ? .9 : 1.06), reach > radius ? reach * .97 : 0);
+const goalR = () => Math.max(radius * (st.s.lattice || st.s.box ? .9 : 1.06), reach > radius ? reach * 1.14 : 0);
 function frame(w, h, target) {
   const aspect = w / h, half = Math.min(1, aspect), R = fitR / zoom;
   const tan = Math.tan(camP.fov * Math.PI / 360), d = Math.max(R / (Math.sin(Math.atan(tan * half))), reach * 1.02 + .2);
@@ -347,10 +361,10 @@ function drawList() {
 }
 function drawInfo() {
   const s = st.s, dl = el('dl'), row = (k, v) => v && dl.append(el('dt', { textContent: t(k) }), el('dd', { textContent: v }));
-  const ion = e => ELEMENTS[e].ion;
+  const ion = ionOf;
   row('cn', s.cn.map(([e, n]) => (s.cn.length > 1 ? `${ion(e)} ${n}` : `${n}`)).join(', '));
   if (s.lattice) row('cell1', s.lattice.gamma === 90 ? `a = ${nm(s.lattice.a)} nm` : `a = ${nm(s.lattice.a)}, c = ${nm(s.lattice.c)} nm`);
-  row('n', s.n); row('perCell', s.perCell); row('packing', tr(s.packing)); row('touch', tr(s.touch));
+  row('n', s.n); row('perCell', tr(s.perCell)); row('apf', s.apf); row('packing', tr(s.packing)); row(s.metal ? 'touchM' : 'touch', tr(s.touch));
   const els = [...new Set((s.mol || s.atoms).map(a => a[0]))], carbon = els[0] === 'C';
   const sites = el('ul', { className: 'sites' }, ...els.map(e => {
     const i = el('i'); i.style.background = colour(e);
@@ -360,7 +374,8 @@ function drawInfo() {
   const out = [el('h2', { textContent: s.f === 'C' ? tr(s.name) : s.f }), el('p', { textContent: s.f === 'C' ? 'C' : tr(s.name) }), el('p', { textContent: tr(s.text) }), dl,
     el('h3', { textContent: t('sites') }), sites];
   if (els.length > 1) out.push(el('p', { className: 'hint', textContent: t('toggle') }));
-  if (s.lattice) {
+  if (s.count) out.push(el('h3', { textContent: t('countP') }), el('p', { textContent: `${ion(els[0])}: ${s.count}` }), el('p', { className: 'hint', textContent: t('countPHint') }));
+  else if (s.lattice) {
     const lab = ['', '½', '¼', '⅛'], c = countCell(s);
     out.push(el('h3', { textContent: t('count') }), ...els.map(e => {
       const parts = [3, 2, 1, 0].filter(k => c[e].n[k]).map(k => (k ? `${c[e].n[k]}×${lab[k]}` : `${c[e].n[0]}`)).join(' + ');
@@ -368,13 +383,13 @@ function drawInfo() {
     }), el('p', { className: 'hint', textContent: t('countHint') }));
   }
   if (s.also) out.push(el('h3', { textContent: t('also') }), el('p', { textContent: s.also }));
-  out.push(el('p', { className: 'src', textContent: `${t('src')}: ${tr(s.src)}. ${t(carbon ? 'radC' : 'rad')}` }));
+  out.push(el('p', { className: 'src', textContent: `${t('src')}: ${tr(s.src)}. ${t(s.metal ? 'radM' : carbon ? 'radC' : 'rad')}` }));
   $('info').replaceChildren(...out);
 }
 function drawBar() {
   const s = st.s, reps = s.reps || [];
   $('repBox').hidden = !reps.length;
-  $('rep').replaceChildren(...reps.map((r, i) => { const b = el('button', { type: 'button', textContent: r.join('×'), onclick: () => { st.rep = i; press('rep', i); build(); } }); b.dataset.v = i; return b; }));
+  $('rep').replaceChildren(...reps.map((r, i) => { const b = el('button', { type: 'button', textContent: r === 'prism' ? t('prism') : r.join('×'), onclick: () => { st.rep = i; press('rep', i); build(); } }); b.dataset.v = i; return b; }));
   const dirs = s.mol ? [] : s.lattice.gamma === 90 ? [['a', [1, 0, 0]], ['b', [0, 1, 0]], ['c', [0, 0, 1]], ['[110]', [1, 1, 0]], ['[111]', [1, 1, 1]]] : [['a', [1, 0, 0]], ['c', [0, 0, 1]]];
   if (s.mol) dirs.push(['x', [1, 0, 0]], ['y', [0, 1, 0]], ['z', [0, 0, 1]]);
   $('view').replaceChildren(el('button', { type: 'button', textContent: t('reset'), onclick: () => home() }), ...dirs.map(([n, d]) => el('button', { type: 'button', textContent: n, className: n[0] === '[' ? 'miller' : '', onclick: () => { pan.set(0, 0); go(orient(d)); } })));
@@ -415,6 +430,6 @@ addEventListener('hashchange', () => { const s = fromHash(); if (s) choose(s); }
 
 if (renderer) {
   new ResizeObserver(() => { renderer.setSize($('stage').clientWidth, $('stage').clientHeight, false); const e = $('stage'); if (e.clientWidth && e.clientHeight) frame(e.clientWidth, e.clientHeight); }).observe($('stage'));
-  words(); choose(fromHash() || STRUCTURES[0]); requestAnimationFrame(loop);
+  st.s = fromHash() || STRUCTURES.find(s => s.id === 'NaCl'); words(); choose(st.s); requestAnimationFrame(loop);
   document.fonts?.load('600 20px "Bai Jamjuree"').then(() => { for (const k in texCache) delete texCache[k]; buildTriad(); if (opt('labels')) build(); dirty = true; });
 } else words();

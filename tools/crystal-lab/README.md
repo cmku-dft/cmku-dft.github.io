@@ -1,6 +1,6 @@
 # Crystal Lab
 
-3D viewer for the crystal structures of 01420472 Materials Science II, week 5 (ceramic structures).
+3D viewer for the crystal structures of 01420472 Materials Science II: metals (week 4) and ceramics and carbon (week 5).
 Live: https://cmku-dft.github.io/tools/crystal-lab/
 
 Runs entirely in the browser. No build step, no server, and no outside downloads: three.js and the font are in `vendor/`.
@@ -8,7 +8,7 @@ Runs entirely in the browser. No build step, no server, and no outside downloads
 Link straight to a structure with its id after `#`, and choose the language with `?lang=en` or `?lang=th`:
 `.../tools/crystal-lab/?lang=en#CaF2`
 
-Ids: NaCl, CsCl, ZnS, CaF2, K2O, BaTiO3, MgAl2O4, SiO4, SiO2, diamond, graphite, graphene, C60, CNT
+Ids: BCC (α-Fe), FCC (γ-Fe), Al, HCP (Mg), NaCl, CsCl, ZnS, CaF2, K2O, BaTiO3, MgAl2O4, SiO4, SiO2, diamond, graphite, graphene, C60, CNT
 
 ## Files
 
