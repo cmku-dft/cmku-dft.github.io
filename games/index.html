@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#f7f4ed">
+<title>Game Room | ห้องเล่นเกม</title>
+<style>
+:root{color-scheme:light;--ink:#22302d;--muted:#53625d;--paper:#f7f4ed;--line:#dfdfd5;--font:system-ui,-apple-system,"Thonburi","Noto Sans Thai",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.5;-webkit-text-size-adjust:100%}
+main{width:min(940px,100%);margin:0 auto;padding:48px 28px max(36px,env(safe-area-inset-bottom))}
+header{margin-bottom:30px;display:flex;align-items:center;gap:19px}
+.logomark{display:flex;justify-content:center;align-items:center;width:76px;height:76px;flex:none;border-radius:24px;background:#243e36;color:#fff;font-size:38px;box-shadow:0 5px 0 #182b26;transform:rotate(-5deg)}
+h1{letter-spacing:-.045em;font-size:clamp(34px,6vw,54px);line-height:1.12;margin:0;font-weight:850}
+header p{margin:7px 0 0;color:var(--muted);font-size:17px}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:24px;overflow:hidden;background:white;text-decoration:none;color:var(--ink);box-shadow:0 5px 0 #e9e6db;transition:transform .15s,box-shadow .15s}
+.card:focus-visible{outline:4px solid #245b91;outline-offset:4px}
+.art{height:150px;position:relative;display:grid;place-items:center;overflow:hidden;isolation:isolate}
+.art::before,.art::after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.art::before{width:236px;height:236px;top:-90px;right:-45px;border:2px solid #ffffff80;border-radius:50%;box-shadow:0 0 0 22px #ffffff22,0 0 0 44px #ffffff22}
+.art::after{width:240px;height:70px;left:-45px;bottom:-37px;border-radius:50%;background:#ffffff40;transform:rotate(-12deg)}
+.illustration{display:flex;align-items:center;justify-content:center;gap:6px;font-size:72px;line-height:1;filter:drop-shadow(0 5px 0 #242c2e22)}
+.illustration .side{font-size:43px;transform:rotate(8deg) translateY(10px)}
+.football{background:linear-gradient(135deg,#b7deaa,#76c2a1);--accent:#236044}
+.fishing{background:linear-gradient(135deg,#c0e8f4,#70bdd9);--accent:#225b79}
+.ant{background:linear-gradient(135deg,#f7e2a3,#eebd83);--accent:#874a24}
+.hop{background:linear-gradient(135deg,#e4dafa,#bdadeb);--accent:#5e4594}
+.body{display:flex;flex-direction:column;flex:1;padding:19px 22px 21px}
+h2{margin:0;font-size:23px;line-height:1.3;letter-spacing:-.02em;font-weight:800}
+.en{color:var(--muted);font-size:13px;line-height:1.5;margin:4px 0 0}
+.desc{margin:10px 0 18px;color:#475750;font-size:15px;line-height:1.65;flex:1}
+.play{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;background:var(--accent);padding:12px 16px;min-height:48px;border-radius:13px;font-size:16px;font-weight:750}
+.arrow{font-size:20px;line-height:1}
+@media (hover:hover){.card:hover{transform:translateY(-4px);box-shadow:0 9px 0 #e9e6db}.card:hover .play{filter:brightness(1.05)}}
+@media (max-width:600px){main{padding:28px 16px max(28px,env(safe-area-inset-bottom))}header{gap:13px;margin-bottom:24px}.logomark{width:60px;height:60px;border-radius:19px;font-size:30px}header p{font-size:15px}.games{grid-template-columns:1fr;gap:16px}.art{height:120px}.body{padding:16px 18px 18px}.illustration{font-size:62px}.illustration .side{font-size:38px}}
+@media (prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logomark" aria-hidden="true">🎮</div>
+    <div><h1>Game Room</h1><p>เลือกเกมที่อยากเล่น กดแล้วเริ่มได้เลย!</p></div>
+  </header>
+  <section class="games" aria-label="เกมทั้งหมด">
+    <a class="card" href="https://cmku-dft.github.io/school-football-game/">
+      <div class="art football" aria-hidden="true"><div class="illustration">⚽<span class="side">🏆</span></div></div>
+      <div class="body football" style="background:white">
+        <h2>แข้งน้อยหลังเลิกเรียน</h2>
+        <p class="en" lang="en">After-School Kickers</p>
+        <p class="desc">เลี้ยงบอล ส่งบอล ยิงประตู แล้วพาทีมคว้าแชมป์โรงเรียน</p>
+        <span class="play">เล่นเกม <span class="arrow" aria-hidden="true">▶</span></span>
+      </div>
+    </a>
+    <a class="card" href="https://cmku-dft.github.io/fishing-cat-game/">
+      <div class="art fishing" aria-hidden="true"><div class="illustration">🐱<span class="side">🎣</span></div></div>
+      <div class="body fishing" style="background:white">
+        <h2 lang="en">Whisker Lake</h2>
+        <p class="en">แมวน้อยตกปลา</p>
+        <p class="desc">เลือกแมว ออกเรือตกปลา สะสมสัตว์น้ำ และสำรวจทะเลสาบใหม่ ๆ</p>
+        <span class="play">เล่นเกม <span class="arrow" aria-hidden="true">▶</span></span>
+      </div>
+    </a>
+    <a class="card" href="https://cmku-dft.github.io/ant-explorer-game/">
+      <div class="art ant" aria-hidden="true"><div class="illustration">🐜<span class="side">🍃</span></div></div>
+      <div class="body ant" style="background:white">
+        <h2>มดน้อยนักสำรวจ</h2>
+        <p class="en" lang="en">Little Ant Explorer</p>
+        <p class="desc">หาอาหาร ขยายรัง เลี้ยงมดงาน และสำรวจโลกใบจิ๋ว</p>
+        <span class="play">เล่นเกม <span class="arrow" aria-hidden="true">▶</span></span>
+      </div>
+    </a>
+    <a class="card" href="https://cmku-dft.github.io/hoprun/">
+      <div class="art hop" aria-hidden="true"><div class="illustration">👟<span class="side">⭐</span></div></div>
+      <div class="body hop" style="background:white">
+        <h2 lang="en">Hop Run</h2>
+        <p class="en">วิ่งผจญภัย</p>
+        <p class="desc">วิ่งและทำท่าทางผ่านกล้องหน้าเพื่อเก็บดาว หรือเล่นโหมดฝึกแบบไม่ใช้กล้อง</p>
+        <span class="play">เล่นเกม <span class="arrow" aria-hidden="true">▶</span></span>
+      </div>
+    </a>
+  </section>
+</main>
+</body>
+</html>
