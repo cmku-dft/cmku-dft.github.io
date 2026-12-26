@@ -80,16 +80,33 @@ function updateBoat(dt) {
   const al = B.vel.dot(f); _r.set(-f.z, 0, f.x); const sl = B.vel.dot(_r); const a2 = al * Math.exp(-dt * (.34 + Math.abs(al) * .16)), s2 = sl * Math.exp(-dt * 2.2); B.vel.copy(f).multiplyScalar(a2).addScaledVector(_r, s2); B.yawV *= Math.exp(-dt * 1.35);
   flowAt(B.pos.x, B.pos.z, _fl); if (B.moored) _fl.multiplyScalar(0); _fl.multiplyScalar(G.fishing && G.fishing.state !== 'idle' ? .12 : 1);
   if (B.tow) { B.vel.addScaledVector(B.tow, dt); }
-  const nx = B.pos.x + (B.vel.x + _fl.x) * dt, nz = B.pos.z + (B.vel.z + _fl.z) * dt; moveBoat(nx, nz, dt); B.yaw = wrapA(B.yaw + B.yawV * dt); B.speed = B.vel.length();
+  const nx = B.pos.x + (B.vel.x + _fl.x) * dt, nz = B.pos.z + (B.vel.z + _fl.z) * dt; moveBoat(nx, nz, dt); B.yaw = wrapA(B.yaw + B.yawV * dt); bumpSolids(); B.speed = B.vel.length();
   poseBoat(dt);
 }
-function moveBoat(nx, nz, dt) {
-  const B = BOAT, hit = (x, z) => { for (const k of [-1.75, -.6, .7, 1.8]) { const px = x - Math.sin(B.yaw) * k, pz = z - Math.cos(B.yaw) * k; if (!TER.free(px, pz)) return [px, pz]; for (const b of G.boulders || []) if (Math.hypot(b.x - px, b.z - pz) < b.r + .45) return [px, pz, b]; for (const w of G.floes || []) { const d = Math.hypot(w.x - px, w.z - pz); if (d < w.r + .5) { const q = (w.r + .5 - d) / (d || 1); w.x += (w.x - px) * q * .5; w.z += (w.z - pz) * q * .5; w.vx += (w.x - px) * .2 * B.speed; w.vz += (w.z - pz) * .2 * B.speed; if (w.r > 1.1 && B.speed > .5) { B.vel.multiplyScalar(1 - dt * 3); } if (!w.t || G.t - w.t > 1.5) { w.t = G.t; G.sfx && G.sfx.knock(.4); } } } } return null; };
+// Points along the boat with the width of the hull at each, used for every bump.
+const HITS = [[2.0, .2], [1.55, .5], [.85, .72], [0, .76], [-.85, .74], [-1.6, .64], [-2.0, .52]]; // metres toward the bow, half width
+function nearest(o, x, z) { const dx = o.x1 - o.x0, dz = o.z1 - o.z0, l = dx * dx + dz * dz, k = l ? clamp(((x - o.x0) * dx + (z - o.z0) * dz) / l) : 0; return [o.x0 + dx * k, o.z0 + dz * k]; }
+G.solidAt = (x, z, pad = 0) => (G.solids || []).find(o => { const [a, b] = nearest(o, x, z); return Math.hypot(x - a, z - b) < o.r + pad; });
+
+function moveBoat(nx, nz, dt) { // the shore, the shallows and sheet ice
+  const B = BOAT, s = Math.sin(B.yaw), c = Math.cos(B.yaw), hit = (x, z) => { for (const [k, w] of [[1.8, 0], [.7, .5], [.7, -.5], [-.6, .6], [-.6, -.6], [-1.75, .4], [-1.75, -.4]]) { const px = x - s * k + c * w, pz = z - c * k - s * w; if (!TER.free(px, pz)) return [px, pz]; } return null; };
   const h = hit(nx, nz); if (!h) { B.pos.x = nx; B.pos.z = nz; return; }
   // slide back toward deeper water
-  let gx, gz; if (h[2]) { gx = h[0] - h[2].x; gz = h[1] - h[2].z; } else { gx = TER.s(h[0] + 2, h[1]) - TER.s(h[0] - 2, h[1]) - (TER.ice(h[0] + 2, h[1]) - TER.ice(h[0] - 2, h[1])) * 22; gz = TER.s(h[0], h[1] + 2) - TER.s(h[0], h[1] - 2) - (TER.ice(h[0], h[1] + 2) - TER.ice(h[0], h[1] - 2)) * 22; }
-  const L = Math.hypot(gx, gz) || 1; gx /= L; gz /= L; const vn = B.vel.x * gx + B.vel.z * gz; if (vn < 0) { if (vn < -.35) { G.sfx && G.sfx.knock(clamp(-vn)); B.bump = clamp(-vn) * .5; } B.vel.x -= gx * vn * 1.25; B.vel.z -= gz * vn * 1.25; }
+  let gx = TER.s(h[0] + 2, h[1]) - TER.s(h[0] - 2, h[1]) - (TER.ice(h[0] + 2, h[1]) - TER.ice(h[0] - 2, h[1])) * 22, gz = TER.s(h[0], h[1] + 2) - TER.s(h[0], h[1] - 2) - (TER.ice(h[0], h[1] + 2) - TER.ice(h[0], h[1] - 2)) * 22;
+  const L = Math.hypot(gx, gz) || 1; gx /= L; gz /= L; thud(B, gx, gz);
   B.pos.x += gx * dt * .55; B.pos.z += gz * dt * .55; const lx = h[0] - B.pos.x, lz = h[1] - B.pos.z; B.yawV += clamp((lz * gx - lx * gz), -1, 1) * dt * .5; B.hitT = G.t;
+}
+function thud(B, gx, gz) { // stop the part of the speed that goes into the thing you hit
+  const vn = B.vel.x * gx + B.vel.z * gz; if (vn >= 0) return; if (vn < -.3 && G.t - (B.thudT || -9) > .5) { B.thudT = G.t; G.sfx && G.sfx.knock(clamp(-vn)); B.bump = clamp(-vn) * .5; } B.vel.x -= gx * vn * 1.2; B.vel.z -= gz * vn * 1.2;
+}
+function bumpSolids() { // jetty, bridge posts, rocks and loose ice: pushed right out, so the hull never goes through
+  const B = BOAT, near = (G.solids || []).filter(o => { const [a, b] = nearest(o, B.pos.x, B.pos.z); return Math.hypot(B.pos.x - a, B.pos.z - b) < o.r + 3.2; }), old = [B.pos.x, B.pos.z];
+  for (let n = 0; n < 6; n++) { let worst = null; for (const [k, w] of HITS) { const ox = -Math.sin(B.yaw) * k, oz = -Math.cos(B.yaw) * k, px = B.pos.x + ox, pz = B.pos.z + oz; for (const o of near) { const [a, b] = nearest(o, px, pz), dx = px - a, dz = pz - b, d = Math.hypot(dx, dz), pen = o.r + w - d; if (pen > .002 && (!worst || pen > worst.pen)) worst = { pen, gx: d > .001 ? dx / d : -ox, gz: d > .001 ? dz / d : -oz, ox, oz }; } }
+    if (!worst) break; const { pen, gx, gz, ox, oz } = worst, arm = oz * gx - ox * gz; // arm: how much this push also turns the boat
+    B.pos.x += gx * pen; B.pos.z += gz * pen; if (n === 0) { thud(B, gx, gz); if (B.yawV * arm < 0) B.yawV *= -.15; B.yawV += clamp(arm, -1, 1) * Math.min(pen, .1) * .6; } B.hitT = G.t; }
+  if (near.length && !TER.free(B.pos.x, B.pos.z)) { B.pos.x = old[0]; B.pos.z = old[1]; }
+  for (const w of G.floes || []) { if (Math.hypot(w.x - B.pos.x, w.z - B.pos.z) > w.r * 1.1 + 3) continue; for (const [k, hw] of HITS) { const px = B.pos.x - Math.sin(B.yaw) * k, pz = B.pos.z - Math.cos(B.yaw) * k, dx = w.x - px, dz = w.z - pz, d = Math.hypot(dx, dz) || .01, pen = w.r * 1.06 + hw - d; if (pen <= 0) continue; const ux = dx / d, uz = dz / d, give = TER.s(w.x + ux * pen, w.z + uz * pen) > 4 && TER.ice(w.x + ux * pen, w.z + uz * pen) < .46 ? 1 : 0; // ice drifts away if there is room, else it stops you
+    w.x += ux * pen * give; w.z += uz * pen * give; w.vx += ux * .12 * B.speed * give; w.vz += uz * .12 * B.speed * give; if (!give) { B.pos.x -= ux * pen; B.pos.z -= uz * pen; thud(B, -ux, -uz); } else if (w.r > 1) B.vel.multiplyScalar(.985); if (!w.t || G.t - w.t > 1.5) { w.t = G.t; G.sfx && G.sfx.knock(.35); } } }
 }
 function poseBoat(dt) {
   const B = BOAT, f = fwd(B.yaw), rx = -f.z, rz = f.x, x = B.pos.x, z = B.pos.z, c = Math.cos(B.yaw), s = Math.sin(B.yaw);

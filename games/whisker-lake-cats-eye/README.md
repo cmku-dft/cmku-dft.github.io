@@ -41,7 +41,7 @@ assets/ map, cats, catch poses, music          <- มาจากเกมแร
 
 เปิดในเครื่องได้โดยดับเบิลคลิก `index.html` · Double-click `index.html` to play offline.
 **เล่น / Play:** https://cmku-dft.github.io/games/whisker-lake-cats-eye/
-เวลาอัปเดต ให้เปลี่ยน `?v=3` ใน `index.html` ทุกจุดเป็นเลขใหม่ · When you update, change every `?v=3` in `index.html`.
+เวลาอัปเดต ให้เปลี่ยน `?v=4` ใน `index.html` ทุกจุดเป็นเลขใหม่ · When you update, change every `?v=3` in `index.html`.
 
 ## Credits
 

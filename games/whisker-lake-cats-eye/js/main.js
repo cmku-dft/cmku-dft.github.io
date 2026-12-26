@@ -9,7 +9,7 @@ function clearWorld() {
   G.world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose(); if (o.material && !keep.has(o.material)) o.material.dispose(); });
 }
 function loadPlace(id) {
-  const P = G.PLACES.find(p => p.id === id) || G.PLACES[0]; clearWorld(); G.place = P; G.world = new THREE.Group(); G.scene.add(G.world); G.glows = null; TER.lights = null; TER.rockM = null; G.floes = null; G.boulders = []; G.bridge = G.dock = G.falls = null; PL.trees = null; PL.patch = []; PL.lily = [];
+  const P = G.PLACES.find(p => p.id === id) || G.PLACES[0]; clearWorld(); G.place = P; G.world = new THREE.Group(); G.scene.add(G.world); G.glows = null; TER.lights = null; TER.rockM = null; G.floes = null; G.boulders = []; G.solids = []; G.bridge = G.dock = G.falls = null; PL.trees = null; PL.patch = []; PL.lily = [];
   U.uWaterTint.value.set(P.water); U.uAbsorb.value.set(...P.absorb); U.uWind.value = P.wind; G.rain = G.rainTo = 0; G.hour = P.hour;
   buildTerrain(); let [x, z, yaw] = P.start; if (TER.riverX && P.current) x += TER.riverX(z); if (!TER.free(x, z)) for (let q = 1; q < 60; q++) { let ok = false; for (let a = 0; a < TAU && !ok; a += .3) if (TER.depth(x + Math.cos(a) * q, z + Math.sin(a) * q) > 1.3 && TER.free(x + Math.cos(a) * q, z + Math.sin(a) * q)) { x += Math.cos(a) * q; z += Math.sin(a) * q; ok = true; } if (ok) break; }
   G.startAt = [x, z]; BOAT.pos.set(x, 0, z); placeBoat(x, z, yaw); plantTrees(); plantShore(); placeBoat(x, z, yaw);
