@@ -122,6 +122,7 @@ function paddlePose(out) { // where the paddle is, in the boat
 function paddleTipWorld() { paddlePose(PP); const d = V3().subVectors(PP.tip, PP.top).normalize(); return BOAT.group.localToWorld(PP.top.clone().addScaledVector(d, PAW.padL * .9)); }
 
 function updatePaws(dt) {
+  if (G.dive && G.dive.on) { for (const m of PAW.feet) m.visible = false; updateWhiskers(dt); return; }
   const f = G.fishing, use = f && f.useRod ? 1 : 0; PAW.rod = damp(PAW.rod, use, 7, dt); const kr = sstep(0, 1, PAW.rod), look = G.look, by = PAW.by = damp(PAW.by || 0, clamp(look.yaw, -1.9, 1.9), 9, dt), bp = PAW.bp = damp(PAW.bp || 0, clamp(look.pitch, -.6, .5), 9, dt);
   const rot = v => v.applyAxisAngle(V3(0, 1, 0), by), sh = i => rot(V3(i ? .26 : -.26, -.80, .02)).add(EYE);
   // paddle

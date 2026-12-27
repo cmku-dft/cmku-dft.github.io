@@ -9,11 +9,12 @@ function clearWorld() {
   G.world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose(); if (o.material && !keep.has(o.material)) o.material.dispose(); });
 }
 function loadPlace(id) {
+  if (G.dive) G.dive.stop();
   const P = G.PLACES.find(p => p.id === id) || G.PLACES[0]; clearWorld(); G.place = P; G.world = new THREE.Group(); G.scene.add(G.world); G.glows = null; TER.lights = null; TER.rockM = null; G.floes = null; G.boulders = []; G.solids = []; G.bridge = G.dock = G.falls = null; PL.trees = null; PL.patch = []; PL.lily = [];
   U.uWaterTint.value.set(P.water); U.uAbsorb.value.set(...P.absorb); U.uWind.value = P.wind; G.rain = G.rainTo = 0; G.hour = P.hour;
   buildTerrain(); let [x, z, yaw] = P.start; if (TER.riverX && P.current) x += TER.riverX(z); if (!TER.free(x, z)) for (let q = 1; q < 60; q++) { let ok = false; for (let a = 0; a < TAU && !ok; a += .3) if (TER.depth(x + Math.cos(a) * q, z + Math.sin(a) * q) > 1.3 && TER.free(x + Math.cos(a) * q, z + Math.sin(a) * q)) { x += Math.cos(a) * q; z += Math.sin(a) * q; ok = true; } if (ok) break; }
   G.startAt = [x, z]; BOAT.pos.set(x, 0, z); placeBoat(x, z, yaw); plantTrees(); plantShore(); placeBoat(x, z, yaw);
-  Object.assign(G.look, { yaw: 0, pitch: -.1, ty: 0, tp: -.1 }); updateSky(0); updateEnv(true);
+  if (G.dive) G.dive.load(); Object.assign(G.look, { yaw: 0, pitch: -.1, ty: 0, tp: -.1 }); updateSky(0); updateEnv(true);
   if (G.fishing) G.fishing.reset(); if (G.animals) G.animals.load(); if (G.fishes) G.fishes.load(); if (G.chart) G.chart.build(); if (G.fx) G.fx.load();
 }
 
@@ -22,6 +23,7 @@ function updateEnv(force) { // soft light and reflections on shiny things, taken
 }
 
 function updateCamera(dt) {
+  if (G.dive && G.dive.on) { G.dive.camera(dt); return; }
   const L = G.look, c = G.cam, F = G.fishing; L.idle += dt; const aim = F && F.aim; // turn gently toward the float or the fish
   if (aim && L.idle > .5) { const p = BOAT.group.worldToLocal(aim.clone()).sub(EYE), ty = Math.atan2(-p.x, -p.z), tp = Math.atan2(p.y, Math.hypot(p.x, p.z)); L.ty += wrapA(ty - L.ty) * (1 - Math.exp(-dt * 2.4)); L.tp = damp(L.tp, clamp(tp + .02, -.75, .3), 2.4, dt); }
   else if (!aim && BOAT.rowing && L.idle > 1.6) { L.ty = damp(L.ty, 0, 1.1, dt); L.tp = damp(L.tp, -.10, 1.1, dt); }
@@ -40,7 +42,7 @@ function step(dt) {
     if (!P.indoor) { G.nextRain = (G.nextRain ?? rand(160, 420)) - dt; if (G.nextRain < 0) { G.rainTo = G.rainTo ? 0 : rand(.35, 1); G.nextRain = G.rainTo ? rand(50, 110) : rand(220, 520); } } else G.rainTo = 0;
     G.rain = damp(G.rain, G.rainTo, .16, dt);
   }
-  updateSky(dt); if (G.pilot) G.pilot.update(dt); updateBoat(dt); updateCamera(dt); if (G.fishing) G.fishing.update(dt); updatePaws(dt); if (G.fishing) G.fishing.after(dt);
+  updateSky(dt); if (G.pilot) G.pilot.update(dt); updateBoat(dt); if (G.dive) G.dive.update(dt); updateCamera(dt); if (G.fishing) G.fishing.update(dt); updatePaws(dt); if (G.dive) G.dive.paws(dt); if (G.fishing) G.fishing.after(dt);
   if (G.fishes) G.fishes.update(dt); if (G.animals) G.animals.update(dt); if (G.fx) G.fx.update(dt); updateTrees(); updatePatches(); updateFloes(dt); updateCave(); updateWater(); if (G.sound) G.sound.update(dt); if (G.ui) G.ui.update(dt);
   G.catEye = damp(G.catEye || 0, G.eyeOn ? 1 : 0, 5, dt); U.uCat.value = G.catEye; G.final.uniforms.uLid.value = G.lid || 0; updateEnv();
 }
@@ -54,5 +56,5 @@ function frame(now) {
 }
 function boot() {
   const cv = document.getElementById('cv'); initGfx(cv); makeSharedTextures(); initSky(); initWater(); buildBoat(); buildPaws(); G.cat = G.CATS[0]; dressPaws(G.cat);
-  for (const k of ['fx', 'fishes', 'animals', 'fishing', 'chart', 'sound', 'ui']) if (G[k] && G[k].init) G[k].init();
+  for (const k of ['fx', 'dive', 'fishes', 'animals', 'fishing', 'chart', 'sound', 'ui']) if (G[k] && G[k].init) G[k].init();
 }

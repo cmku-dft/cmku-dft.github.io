@@ -133,6 +133,9 @@ function buildCave() {
   const cluster = (x, y, z, size, color, down) => { const n = 5 + Math.floor(r() * 7), c = hex(color); for (let i = 0; i < n; i++) { const l = size * r.range(.4, 1) * (i ? .8 : 1.4), a = r() * TAU, t = i ? r.range(.15, .75) : .1; o.position.set(x + Math.cos(a) * size * .22 * (i ? 1 : 0), y, z + Math.sin(a) * size * .22 * (i ? 1 : 0)); o.rotation.set(Math.cos(a) * t + (down ? Math.PI : 0), 0, Math.sin(a) * t); o.scale.set(l * .17, l, l * .17); o.updateMatrix(); const m = o.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(0, .45, 0)); cl.push(m); cc.push(c.clone().multiplyScalar(r.range(.7, 1.1))); } glow.push({ x, y: y + (down ? -1 : 1) * size * .5, z, c, size }); };
   for (let i = 0; i < 400 && glow.length < 70; i++) { const a = r() * TAU, q = r.range(6, 62), x = Math.cos(a) * q, z = Math.sin(a) * q, s = TER.s(x, z); if (s > -.2 || s < -5) continue; if (glow.some(g2 => Math.hypot(g2.x - x, g2.z - z) < 4.5)) continue; cluster(x, TER.h(x, z) - .2, z, r.range(1.3, 4.6), r.pick(CRYSTAL), false); }
   for (let i = 0; i < 26; i++) { const a = r() * TAU, q = r.range(8, 46), x = Math.cos(a) * q, z = Math.sin(a) * q; cluster(x, ceil(x, z) + .2, z, r.range(1.8, 5), r.pick(CRYSTAL), true); }
+  // under the water: a pair of crystals beside every crevice, and a few small ones on the bed
+  if (G.dive) { for (const q of G.dive.plan()) for (const s of [-1, 1]) { const x = q.x + Math.cos(q.a) * 1.55 * s - q.fx * -.1, z = q.z - Math.sin(q.a) * 1.55 * s; cluster(x, TER.h(x, z) - .1, z, r.range(.55, 1.05), q.color, false); }
+    for (let i = 0, n = 0; i < 500 && n < 26; i++) { const a = r() * TAU, q = r.range(4, 46), x = Math.cos(a) * q, z = Math.sin(a) * q, d = TER.depth(x, z); if (d < 2.5 || TER.s(x, z) < 3 || glow.some(g2 => Math.hypot(g2.x - x, g2.z - z) < 4)) continue; n++; cluster(x, -d - .1, z, r.range(.4, .95), r.pick(CRYSTAL), false); } }
   const ci = new THREE.InstancedMesh(cg, cm, cl.length); cl.forEach((m, i) => { ci.setMatrixAt(i, m); ci.setColorAt(i, cc[i]); }); ci.computeBoundingSphere(); G.world.add(ci);
   // a few real lights, moved to the crystals nearest the boat; the rest glow softly
   TER.lights = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight('#fff', 0, 46, 1.55); l.layers.enableAll(); G.world.add(l); TER.lights.push(l); }
@@ -147,8 +150,8 @@ function glowworms(r, ceil) { // tiny blue lights all over the ceiling, like sta
   G.world.add(new THREE.Points(g, m));
 }
 function updateCave() {
-  if (!TER.lights || !G.place.indoor) return; const b = G.boat.pos, L = TER.glows.slice().sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - p.size * 3 - Math.hypot(q.x - b.x, q.z - b.z) + q.size * 3);
-  TER.lights.forEach((l, i) => { const g = L[i]; l.position.set(g.x, g.y + .6, g.z); l.color.copy(g.c); l.intensity = 150 * Math.sqrt(g.size) * (.9 + .1 * Math.sin(G.t * .7 + g.x)); });
+  if (!TER.lights || !G.place.indoor) return; const D = G.dive && G.dive.on ? G.dive.pos : null, b = D || G.boat.pos, far = p => Math.hypot(p.x - b.x, p.z - b.z, D ? p.y - D.y : p.y < 0 ? 400 : 0) - p.size * (D ? 1 : 3), L = TER.glows.slice().sort((p, q) => far(p) - far(q));
+  TER.lights.forEach((l, i) => { const g = L[i]; l.position.set(g.x, g.y + .6, g.z); l.color.copy(g.c); l.intensity = (g.y < 0 ? 15 : 150) * Math.sqrt(g.size) * (.9 + .1 * Math.sin(G.t * .7 + g.x)); });
 }
 
 function makeWaterfall(x, z, w, h, ry, thick = 1) {
@@ -164,7 +167,7 @@ function rockMaterial(color) {
   return dress(new THREE.MeshStandardMaterial({ color, roughness: .92 }), {
     key: 'rock', color: `float up=clamp(normalize((vec4(vNormal,0.)*viewMatrix).xyz).y,0.,1.); vec2 rp=up>.6?vWP.xz*1.1:vec2(vWP.x+vWP.z*.8,vWP.y*1.3+vWP.z*.2); float r1=texture2D(uNoise,rp*.11).r,r2=texture2D(uNoise,rp*.7).g,rc=texture2D(uNoise,rp*.07+r1*.06).b; diffuseColor.rgb*=(.45+.7*r2+.35*(r1-.5))*mix(.6,1.,smoothstep(0.,.1,rc));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.125,.045)*(.6+.8*r2),smoothstep(.62,.9,up+(r1-.5)*.6)*(1.-uSnow)*step(.5,uCaust+.4)*.75); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.92,.97),smoothstep(.35,.6,up+(r1-.5)*.4)*uSnow); diffuseColor.rgb*=mix(.45,1.,smoothstep(.02,.3,vWP.y+(r1-.5)*.2));`,
-    rough: 'roughnessFactor=mix(.3,.92,smoothstep(.02,.3,vWP.y));', normal: '{ vec2 q=rp*.45; float a0=texture2D(uNoise,q).g,ax=texture2D(uNoise,q+vec2(.03,0.)).g,ay=texture2D(uNoise,q+vec2(0.,.03)).g; normal=normalize(normal+(viewMatrix*vec4((a0-ax),(a0-ay),(a0-ax)*.6,0.)).xyz*2.6); }'
+    rough: 'roughnessFactor=cameraPosition.y<0.||vWP.y<-.25?1.:mix(.3,.92,smoothstep(.02,.3,vWP.y));', normal: '{ vec2 q=rp*.45; float a0=texture2D(uNoise,q).g,ax=texture2D(uNoise,q+vec2(.03,0.)).g,ay=texture2D(uNoise,q+vec2(0.,.03)).g; normal=normalize(normal+(viewMatrix*vec4((a0-ax),(a0-ay),(a0-ax)*.6,0.)).xyz*2.6); }'
   });
 }
 function rockGeo(seed, detail = 3) {

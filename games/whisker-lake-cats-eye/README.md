@@ -18,12 +18,14 @@ Same world, map and cats as the first game, but a separate game with its own sav
 | ความลึกเหยื่อ / Bait depth | R, F, ล้อเมาส์ / wheel | + − |
 | เอนคันสู้ปลา / Lean the rod | A, D หรือลาก / drag | ลากจอ / drag |
 | ตาแมว / Cat's eye | C ค้าง / hold C | แตะปุ่มตา / tap the eye |
+| ดำน้ำในถ้ำเรืองแสง / Dive in the Luminous Cave | V, แล้ว W A S D, E ขึ้น / up, Q ลง / down, Space ฉมวก / harpoon | ปุ่มดำน้ำ, ปุ่มกลม, ปุ่มอุ้งเท้า / Dive, round pad, paw |
 | แผนที่ สมุดปลา อุปกรณ์ / Map, log, tackle | M, L, B | ปุ่มด้านบน / top buttons |
 
 1. กดค้างแล้วปล่อยเพื่อเหวี่ยงเบ็ดไปทางที่มองอยู่ · Hold and let go to cast where you look.
 2. ทุ่นกระตุกเบาๆ แปลว่าปลาแค่ตอด พอทุ่นจมมิดค่อยกด · Small dips are nibbles. When the float goes right under, press.
 3. ปลาพักให้กรอ ปลาพุ่งให้หยุดกรอแล้วเอนคันสวนทาง · Reel while it rests. When it runs, stop and lean the other way.
-4. แตะแผนที่ แล้วแมวจะพายเรือไปเอง · Tap the chart and the cat paddles there.
+4. ในถ้ำเรืองแสง ดำน้ำลงไปอยู่นิ่งๆ ใกล้ซอกหิน พอปลาออกมาก็ยิงฉมวก แล้วขึ้นมาหายใจก่อนหมดลม แมวเผ่าริเวอร์กลั้นหายใจได้นานกว่า 2 เท่า · In the Luminous Cave, dive and keep still by a crevice. Harpoon the fish when it comes out, and go up before your breath runs out. RiverClan cats hold theirs twice as long.
+5. แตะแผนที่ แล้วแมวจะพายเรือไปเอง · Tap the chart and the cat paddles there.
 
 ตกปลาครบ 3 ชนิดในที่หนึ่ง ทางไปที่ถัดไปจะเปิด (หรือเปิดทุกที่ได้ในเมนู) · Catch 3 kinds in a place to open the next one, or open every place in the menu.
 
@@ -33,7 +35,7 @@ Same world, map and cats as the first game, but a separate game with its own sav
 index.html, styles.css
 data/   places.js  fish.js  cats.js  text.js   <- ปรับค่าและคำแปลได้ที่นี่ / edit numbers and words here
 js/     gfx  sky  water  terrain  plants       <- ภาพ / pictures
-        boat  paws  fish  fishing  animals  fx <- การเล่น / play
+        boat  paws  fish  fishing  dive  animals  fx <- การเล่น / play
         sound  chart  ui  main
 lib/three.js                                   <- three.js r186 (MIT)
 assets/ map, cats, catch poses, music          <- มาจากเกมแรก / from the first game
@@ -41,7 +43,7 @@ assets/ map, cats, catch poses, music          <- มาจากเกมแร
 
 เปิดในเครื่องได้โดยดับเบิลคลิก `index.html` · Double-click `index.html` to play offline.
 **เล่น / Play:** https://cmku-dft.github.io/games/whisker-lake-cats-eye/
-เวลาอัปเดต ให้เปลี่ยน `?v=4` ใน `index.html` ทุกจุดเป็นเลขใหม่ · When you update, change every `?v=3` in `index.html`.
+เวลาอัปเดต ให้เปลี่ยน `?v=5` ใน `index.html` ทุกจุดเป็นเลขใหม่ · When you update, change every `?v=5` in `index.html`.
 
 ## Credits
 

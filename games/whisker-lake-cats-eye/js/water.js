@@ -24,7 +24,7 @@ function initWater() {
   const u = WATER.u = { ...U, ...SKY.u, tCol: { value: G.rtA.texture }, tDep: { value: G.rtA.depthTexture }, tRef: { value: G.rtR.texture }, tMap: { value: null }, uRefl: { value: G.reflMat }, uIPV: { value: new THREE.Matrix4() }, uMapS: { value: 512 }, uAmp: { value: 1 }, uRings: { value: WATER.ringU }, uBoatInv: { value: new THREE.Matrix4() }, uRain: { value: 0 }, uFlow: { value: new THREE.Vector2() }, uScreen: { value: new THREE.Vector2() }, uWake: { value: new THREE.Vector4() }, uGlowW: { value: hex('#000') }, uIndoor: { value: 0 }, uIce: { value: 0 } };
   const wv = WAVES.map(w => `{ float p=dot(xz,vec2(${w[0].toFixed(3)},${w[1].toFixed(3)}))*${(TAU / w[3]).toFixed(5)}+uTime*${w[4].toFixed(3)}; y+=${w[2].toFixed(4)}*sin(p); s+=vec2(${w[0].toFixed(3)},${w[1].toFixed(3)})*${(w[2] * TAU / w[3]).toFixed(5)}*cos(p); }`).join('\n');
   const m = WATER.mat = new THREE.ShaderMaterial({
-    uniforms: u, toneMapped: false,
+    uniforms: u, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: `varying vec3 vW; varying vec2 vS; varying float vClip; uniform float uTime,uAmp; 
 void main(){ vec4 w=modelMatrix*vec4(position,1.); vec2 xz=w.xz; float y=0.; vec2 s=vec2(0.); ${wv}
  float far=1.-smoothstep(60.,220.,distance(w.xyz,cameraPosition)); w.y=y*uAmp*far; vS=s*uAmp*far; vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -47,6 +47,12 @@ void main(){
   // wake along the hull
   { float hx=hullX(bp.z); float o=abs(bp.x)-hx; float inZ=smoothstep(-3.6,-1.4,bp.z)*(1.-smoothstep(1.2,2.2,bp.z)); float wv=sin(o*14.-uTime*5.+bp.z*2.)*exp(-max(o,0.)*3.2)*inZ; s+=normalize(vW.xz-uWake.xy+.001)*wv*uWake.w*.16; foam+=exp(-max(o,0.)*16.)*inZ*uWake.w*.22; }
   vec3 N=normalize(vec3(-s.x,1.,-s.y));
+  if(cameraPosition.y<0.){ // the surface seen from below: a bright round window, silver mirror around it
+    vec3 q0=worldAt(suv); if(distance(q0,cameraPosition)<dist-.02) discard;
+    float ci=abs(dot(N,V)); float sinT=1.33*sqrt(max(0.,1.-ci*ci)); float win=1.-smoothstep(.86,1.02,sinT);
+    vec3 above=texture2D(tCol,clamp(suv+(viewMatrix*vec4(N.x,0.,N.z,0.)).xy*.22,.002,.998)).rgb; float sh=pow(clamp(.5+.5*sin((s.x+s.y)*22.),0.,1.),3.);
+    vec3 mir=uWaterTint*(uAmb*.9+vec3(.01,.05,.07))*(.75+1.3*sh); vec3 cc=mix(mir,above*1.15+uWaterTint*uAmb*.35+vec3(.02,.06,.075)*sh,win); cc+=foam*uAmb*.5;
+    gl_FragColor=vec4(waterFog(cc,vec3(vW.x,-.001,vW.z)),1.); return; }
   float nv=max(dot(N,V),.02);
   // what is under the surface
   vec3 p0=worldAt(suv); float th0=distance(p0,vW); if(distance(p0,cameraPosition)<dist-.02) discard;

@@ -127,10 +127,10 @@ FI.update = dt => {
       FI.steer(o, o.want.x, o.want.y, o.want.z, flee ? 2.6 : (.22 + .35 * o.len) * (o.lead ? 1.25 : 1), dt, flee ? 4 : 1.6);
     }
     if (o.st !== 'air' && o.st !== 'held') { const d = TER.depth(o.pos.x, o.pos.z); o.pos.y = clamp(o.pos.y, -Math.max(.2, d - .06 - o.len * .06), -.10 - o.len * .10); if (d < .45 && o.st === 'roam') { o.want.set(b.x, -1, b.z); } }
-    const cd = o.pos.distanceTo(cam); o.m.visible = o.st === 'held' || o.st === 'air' || o.st === 'fight' || cd < 26 && (o.pos.y > -6 || U.uCat.value > .1 || f.glow);
+    const cd = o.pos.distanceTo(cam); o.m.visible = o.st !== 'bag' && (o.st === 'held' || o.st === 'air' || o.st === 'fight' || o.st === 'spear' || (G.dive && G.dive.on && cd < 19) || cd < 26 && (o.pos.y > -6 || U.uCat.value > .1 || f.glow));
     if (o.st === 'roam') sense = Math.max(sense, 1 - Math.hypot(o.pos.x - b.x, o.pos.z - b.z, o.pos.y * .5) / 13);
     if (o.m.visible && o.st !== 'held') { u.uSw.value += dt * (3.2 + o.v * 5.5) / (.55 + o.len * .8); u.uAm.value = damp(u.uAm.value, clamp(.45 + o.v * .5, .4, 1.5), 4, dt); u.uFl.value = U.uCat.value * (G.night > .3 ? .55 : .2) * Math.exp(o.pos.y * .10); o.m.position.copy(o.pos); o.m.rotation.set(Math.asin(clamp(o.dir.y, -1, 1)), Math.atan2(-o.dir.x, -o.dir.z), 0, 'YXZ'); }
   }
-  G.sense = clamp(sense) * (G.place.indoor ? 1 : 1);
+  G.sense = G.dive && G.dive.on ? G.dive.sense : clamp(sense);
 };
 FI.scare = (o, x, z) => { o.st = 'flee'; o.t = rand(1.2, 2.2); const a = Math.atan2(o.pos.z - z, o.pos.x - x) + rand(-.6, .6); let q = 9; while (q > 2 && TER.depth(o.pos.x + Math.cos(a) * q, o.pos.z + Math.sin(a) * q) < .6) q -= 1; o.want.set(o.pos.x + Math.cos(a) * q, o.pos.y - 1, o.pos.z + Math.sin(a) * q); };

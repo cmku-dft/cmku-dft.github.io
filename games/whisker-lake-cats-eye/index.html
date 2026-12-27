@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Whisker Lake: Cat's Eye</title>
-<meta name="claude:search" content="A 3D first-person fishing game played in the browser. You sit in a wooden rowing boat as a cat, with furry paws on the paddle or rod, and fish six places chosen from an illustrated map: a pine lake, a maple river, a glowing cave, a frozen lake, a stream and a cliff lake. Realistic water, day and night, 36 kinds of fish, a 2D depth chart, Thai and English.">
+<meta name="claude:search" content="A 3D first-person fishing game played in the browser. You sit in a wooden rowing boat as a cat, with furry paws on the paddle or rod, and fish six places chosen from an illustrated map: a pine lake, a maple river, a glowing cave, a frozen lake, a stream and a cliff lake. Realistic water, day and night, 36 kinds of fish, diving with a harpoon in the cave, a 2D depth chart, Thai and English.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d9a441'/%3E%3Cellipse cx='16' cy='16' rx='4' ry='12' fill='%231c1410'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <canvas id="cv" aria-label="View from the boat"></canvas>
@@ -25,6 +25,10 @@
   <div id="gauge"><span id="gName" data-t="depth"></span><button id="dUp" aria-label="Shallower">−</button><div id="water"><i id="bedline"><span data-t="bed"></span></i><i id="baitmark"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M13 2v12a4.5 4.5 0 1 1-9 0l4 2"/></svg><span id="dNum"></span></b></i></div><button id="dDn" aria-label="Deeper">+</button></div>
   <button id="eye" class="round"><svg viewBox="0 0 48 48"><path d="M4 24C12 10 36 10 44 24 36 38 12 38 4 24Z"/><ellipse class="dk" cx="24" cy="24" rx="4" ry="11"/></svg><span data-t="eye"></span></button>
   <button id="act" class="round"><svg viewBox="0 0 48 48"><ellipse cx="24" cy="31" rx="11" ry="9"/><ellipse cx="10" cy="21" rx="4.6" ry="6"/><ellipse cx="19" cy="12" rx="4.8" ry="6.4"/><ellipse cx="30" cy="12" rx="4.8" ry="6.4"/><ellipse cx="38" cy="21" rx="4.6" ry="6"/></svg><span id="actT"></span></button>
+  <button id="dive" class="round" hidden><svg viewBox="0 0 48 48"><path class="ln" d="M24 6v24M13 21l11 11 11-11M5 41c5-5 8-5 12 0 5-5 9-5 14 0 4-5 7-5 12 0"/></svg><span></span></button>
+  <div id="breath" hidden><b data-t="breath"></b><div></div></div>
+  <div id="bag" hidden></div>
+  <i id="aim" hidden></i>
   <div id="power" hidden><i></i></div>
   <div id="fight" hidden><div id="lean"></div><div class="bar" id="ten"><span data-t="tension"></span><div><i></i></div></div><div class="bar" id="str"><span data-t="strength"></span><div><i></i></div></div></div>
   <p id="say" role="status"></p><p id="tip"></p>
@@ -40,11 +44,11 @@
 <div id="sheet" class="screen" hidden><div class="paper"><header><h2></h2><button id="closeS" class="wood"></button></header><div id="body"></div></div></div>
 <div id="load"><p>กำลังเติมน้ำในทะเลสาบ…</p></div>
 
-<script src="lib/three.js?v=4"></script>
-<script src="js/util.js?v=4"></script>
-<script src="data/places.js?v=4"></script><script src="data/cats.js?v=4"></script><script src="data/fish.js?v=4"></script><script src="data/text.js?v=4"></script>
-<script src="js/gfx.js?v=4"></script><script src="js/boat.js?v=4"></script><script src="js/sky.js?v=4"></script><script src="js/water.js?v=4"></script><script src="js/terrain.js?v=4"></script><script src="js/plants.js?v=4"></script><script src="js/paws.js?v=4"></script>
-<script src="js/fish.js?v=4"></script><script src="js/fx.js?v=4"></script><script src="js/fishing.js?v=4"></script><script src="js/animals.js?v=4"></script><script src="js/sound.js?v=4"></script><script src="js/chart.js?v=4"></script><script src="js/ui.js?v=4"></script><script src="js/main.js?v=4"></script>
+<script src="lib/three.js?v=5"></script>
+<script src="js/util.js?v=5"></script>
+<script src="data/places.js?v=5"></script><script src="data/cats.js?v=5"></script><script src="data/fish.js?v=5"></script><script src="data/text.js?v=5"></script>
+<script src="js/gfx.js?v=5"></script><script src="js/boat.js?v=5"></script><script src="js/sky.js?v=5"></script><script src="js/water.js?v=5"></script><script src="js/terrain.js?v=5"></script><script src="js/plants.js?v=5"></script><script src="js/paws.js?v=5"></script>
+<script src="js/fish.js?v=5"></script><script src="js/fx.js?v=5"></script><script src="js/fishing.js?v=5"></script><script src="js/dive.js?v=5"></script><script src="js/animals.js?v=5"></script><script src="js/sound.js?v=5"></script><script src="js/chart.js?v=5"></script><script src="js/ui.js?v=5"></script><script src="js/main.js?v=5"></script>
 <script>startGame();</script>
 </body>
 </html>

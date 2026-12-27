@@ -11,7 +11,8 @@ const U = G.u = { // values every shader can read
 const GLSL_FOG = `
 uniform vec3 uFogCol,uFogSun,uSunDir; uniform float uFogDen,uMist;
 vec3 airFog(vec3 c, vec3 wp){
-  if(wp.y<-.02&&cameraPosition.y>0.) return c; // under water: the water adds the air in front of it
+  if(cameraPosition.y<0.) return c; // your own head is under water: waterFog does it all
+  if(wp.y<-.02) return c; // under water: the water adds the air in front of it
   vec3 d=wp-cameraPosition; float L=length(d); vec3 v=d/max(L,.001);
   float k=v.y/2.2, q=abs(k*L)<.002?L:(1.-exp(clamp(-k*L,-40.,8.)))/k;
   float m=uMist*exp(-max(cameraPosition.y,0.)/2.2)*max(q,0.);
@@ -22,7 +23,10 @@ vec3 airFog(vec3 c, vec3 wp){
 uniform vec3 uWaterTint,uAbsorb,uSunCol,uAmb; uniform float uCat;
 // Colour of something seen through the water, for a point below the surface.
 vec3 waterFog(vec3 c, vec3 wp){
-  if(wp.y>0.||cameraPosition.y<0.) return c;
+  if(cameraPosition.y<0.){ // seen by a diver
+    vec3 d=wp-cameraPosition; float L=length(d); float up=d.y/max(L,.001); if(wp.y>0.) L*=clamp(-cameraPosition.y/max(d.y,.001),0.,1.);
+    vec3 far=(uWaterTint*uAmb+vec3(.008,.050,.072))*(1.+.9*up)*exp(cameraPosition.y*.035); vec3 k=exp(-uAbsorb*L*vec3(.46,.42,.40)*(1.-.5*uCat)); return c*k+far*(1.-k); }
+  if(wp.y>0.) return c;
   float th=distance(wp,cameraPosition)*(-wp.y)/(cameraPosition.y-wp.y); vec3 tr=exp(-uAbsorb*(th*.62-wp.y*.75)*(1.-.74*uCat));
   vec3 light=uAmb*.34+uSunCol*.11*max(uSunDir.y,.05); return c*tr+uWaterTint*(light*2.1+.012)*(1.-tr);
 }`;
@@ -100,13 +104,13 @@ function initGfx(canvas) {
   G.blur = pass(`varying vec2 vUv; uniform sampler2D tC; uniform vec2 d; void main(){ vec3 c=texture2D(tC,vUv).rgb*.227;
     c+=(texture2D(tC,vUv+d*1.385).rgb+texture2D(tC,vUv-d*1.385).rgb)*.316; c+=(texture2D(tC,vUv+d*3.231).rgb+texture2D(tC,vUv-d*3.231).rgb)*.0703; gl_FragColor=vec4(c,1.); }`,
     { tC: { value: null }, d: { value: new THREE.Vector2() } });
-  G.final = pass(`varying vec2 vUv; uniform sampler2D tC,tB1,tB2; uniform float uExp,uCat,uLid,uAspect,uTime,uGlow,uNightK,uSat; uniform vec3 uGrade; uniform vec2 px;
+  G.final = pass(`varying vec2 vUv; uniform sampler2D tC,tB1,tB2; uniform float uExp,uCat,uLid,uAspect,uTime,uGlow,uNightK,uSat,uDive,uLow; uniform vec3 uGrade; uniform vec2 px;
     vec3 aces(vec3 x){ // fitted ACES
       const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777); const mat3 b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
       x=a*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(b*x,0.,1.); }
     float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){
-      vec2 q=vUv-.5; vec3 c=texture2D(tC,vUv).rgb;
+      vec2 q=vUv-.5; vec2 wu=clamp(vUv+vec2(sin(vUv.y*17.+uTime*1.3),cos(vUv.x*15.+uTime*1.1))*.0022*uDive,.001,.999); vec3 c=texture2D(tC,wu).rgb;
       c+=texture2D(tB1,vUv).rgb*.42*uGlow+texture2D(tB2,vUv).rgb*.4*uGlow;
       c*=uExp;
       if(uCat>.001){ // a cat's night eyes: brighter, less red, a soft glow at the edge
@@ -118,10 +122,12 @@ function initGfx(canvas) {
       c=aces(c*uGrade); c=pow(c,vec3(1./2.2));
       float g=dot(c,vec3(.3,.59,.11)); c=mix(vec3(g),c,uSat); c=mix(c,c*c*(3.-2.*c),.22);
       c*=1.-.32*smoothstep(.35,.95,length(q)*1.25);
+      if(uDive>.01) c*=1.-uDive*.22*smoothstep(.35,.8,length(q)*1.2);
+      if(uLow>.001){ float pu=.75+.25*sin(uTime*7.); float r=length(q*vec2(1.05,1.25)); c=mix(c,vec3(dot(c,vec3(.33))),uLow*.55); c*=1.-uLow*pu*smoothstep(.62-.42*uLow,.86-.24*uLow,r); }
       c+=(hash(vUv*913.+fract(uTime))-.5)*.014;
       if(uLid>.001){ float y=abs(q.y+q.x*q.x*.35*sign(q.y))*2.; float o=1.-uLid; c*=smoothstep(o*1.35-.12,o*1.35-.3,y+.02); }
       gl_FragColor=vec4(c,1.); }`,
-    { tC: { value: null }, tB1: { value: null }, tB2: { value: null }, uExp: { value: 1 }, uCat: U.uCat, uLid: { value: 0 }, uAspect: { value: 1 }, uTime: U.uTime, uGlow: { value: 1 }, uNightK: { value: 0 }, uSat: { value: 1.06 }, uGrade: { value: V3(1, 1, 1) }, px: { value: new THREE.Vector2() } });
+    { tC: { value: null }, tB1: { value: null }, tB2: { value: null }, uExp: { value: 1 }, uCat: U.uCat, uLid: { value: 0 }, uAspect: { value: 1 }, uTime: U.uTime, uGlow: { value: 1 }, uNightK: { value: 0 }, uDive: { value: 0 }, uLow: { value: 0 }, uSat: { value: 1.06 }, uGrade: { value: V3(1, 1, 1) }, px: { value: new THREE.Vector2() } });
   G.smooth = pass(`varying vec2 vUv; uniform sampler2D tC; uniform vec2 px; float L(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
     void main(){ vec3 m=texture2D(tC,vUv).rgb,a=texture2D(tC,vUv+vec2(-1.,-1.)*px).rgb,b=texture2D(tC,vUv+vec2(1.,-1.)*px).rgb,c=texture2D(tC,vUv+vec2(-1.,1.)*px).rgb,d=texture2D(tC,vUv+vec2(1.,1.)*px).rgb;
       float lm=L(m),la=L(a),lb=L(b),lc=L(c),ld=L(d),mn=min(lm,min(min(la,lb),min(lc,ld))),mx=max(lm,max(max(la,lb),max(lc,ld)));
@@ -164,7 +170,7 @@ function renderFrame() {
   if (G.onBeforeRender) G.onBeforeRender();
   c.layers.set(0); c.layers.enable(LAYER.NOREFLECT);
   R.setRenderTarget(G.rtA); R.clear(); R.render(G.scene, c);
-  if (G.frame % 2 || G.Q !== QUALITY.low) renderReflection();
+  if (c.position.y > 0 && (G.frame % 2 || G.Q !== QUALITY.low)) renderReflection();
   const sm = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
   G.fullscreen(G.blit, G.rtB);
   c.layers.set(LAYER.CLEAR); R.setRenderTarget(G.rtB); R.render(G.scene, c); c.layers.set(0);
