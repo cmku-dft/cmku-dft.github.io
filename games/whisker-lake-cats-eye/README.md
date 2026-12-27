@@ -24,7 +24,7 @@ Same world, map and cats as the first game, but a separate game with its own sav
 1. กดค้างแล้วปล่อยเพื่อเหวี่ยงเบ็ดไปทางที่มองอยู่ · Hold and let go to cast where you look.
 2. ทุ่นกระตุกเบาๆ แปลว่าปลาแค่ตอด พอทุ่นจมมิดค่อยกด · Small dips are nibbles. When the float goes right under, press.
 3. ปลาพักให้กรอ ปลาพุ่งให้หยุดกรอแล้วเอนคันสวนทาง · Reel while it rests. When it runs, stop and lean the other way.
-4. ในถ้ำเรืองแสง ดำน้ำลงไปอยู่นิ่งๆ ใกล้ซอกหิน พอปลาออกมาก็ยิงฉมวก แล้วขึ้นมาหายใจก่อนหมดลม แมวเผ่าริเวอร์กลั้นหายใจได้นานกว่า 2 เท่า · In the Luminous Cave, dive and keep still by a crevice. Harpoon the fish when it comes out, and go up before your breath runs out. RiverClan cats hold theirs twice as long.
+4. ในถ้ำเรืองแสง ดำน้ำลงไปอยู่นิ่งๆ ใกล้ซอกหิน พอปลาออกมาให้กดค้างเพื่อเล็ง ปล่อยตอนวงเล็กเป็นสีทอง แล้วกดค้างดึงตอนปลาเหนื่อย ปล่อยตอนปลาพุ่ง ขึ้นมาหายใจก่อนหมดลม แมวเผ่าริเวอร์กลั้นหายใจได้นานกว่า 2 เท่า · In the Luminous Cave, dive and keep still by a crevice. When a fish comes out, hold to aim and let go when the ring is small and gold. Hold to pull while it is tired, let go while it runs, and go up before your breath runs out. RiverClan cats hold theirs twice as long.
 5. แตะแผนที่ แล้วแมวจะพายเรือไปเอง · Tap the chart and the cat paddles there.
 
 ตกปลาครบ 3 ชนิดในที่หนึ่ง ทางไปที่ถัดไปจะเปิด (หรือเปิดทุกที่ได้ในเมนู) · Catch 3 kinds in a place to open the next one, or open every place in the menu.
@@ -43,7 +43,7 @@ assets/ map, cats, catch poses, music          <- มาจากเกมแร
 
 เปิดในเครื่องได้โดยดับเบิลคลิก `index.html` · Double-click `index.html` to play offline.
 **เล่น / Play:** https://cmku-dft.github.io/games/whisker-lake-cats-eye/
-เวลาอัปเดต ให้เปลี่ยน `?v=5` ใน `index.html` ทุกจุดเป็นเลขใหม่ · When you update, change every `?v=5` in `index.html`.
+เวลาอัปเดต ให้เปลี่ยน `?v=6` ใน `index.html` ทุกจุดเป็นเลขใหม่ · When you update, change every `?v=6` in `index.html`.
 
 ## Credits
 

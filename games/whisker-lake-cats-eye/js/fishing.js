@@ -17,14 +17,14 @@ FS.busy = () => FS.state !== 'idle';
 
 // ---- the one button -----------------------------------------------------------------------------
 FS.press = () => {
-  if (G.dive && (G.dive.on || G.dive.showing)) { if (!G.paused) G.dive.fire(); return; }
+  if (G.dive && (G.dive.on || G.dive.showing)) { if (!G.paused) G.dive.press(); return; }
   if (G.paused || FS.held) return; FS.held = true; FS.heldT = 0; const s = FS.state;
   if (s === 'idle') { if (G.pilot) G.pilot.stop(); FS.useRod = true; BOAT.lock = true; PAW.charge = 0; go('charge'); FS.pow = 0; }
   else if (s === 'nibble') { FS.spook('early'); }
   else if (s === 'bite') FS.strike();
   else if (s === 'show') G.ui.closeCatch && G.ui.closeCatch();
 };
-FS.release = () => { const was = FS.held; FS.held = false; if (!was) return; if (FS.state === 'charge') { if (PAW.rod < .5 && FS.t < .25) FS.pow = Math.max(FS.pow, .25); FS.throwLine(); } else if (FS.state === 'wait' && FS.heldT < .28) { FS.twitch = 3; FS.bobV.y -= .5; ring(FS.bobP.x, FS.bobP.z, .5); G.sfx.tick(); PAW.lift = Math.min(1, PAW.lift + .4); } };
+FS.release = () => { if (G.dive && G.dive.held) { G.dive.release(); return; } const was = FS.held; FS.held = false; if (!was) return; if (FS.state === 'charge') { if (PAW.rod < .5 && FS.t < .25) FS.pow = Math.max(FS.pow, .25); FS.throwLine(); } else if (FS.state === 'wait' && FS.heldT < .28) { FS.twitch = 3; FS.bobV.y -= .5; ring(FS.bobP.x, FS.bobP.z, .5); G.sfx.tick(); PAW.lift = Math.min(1, PAW.lift + .4); } };
 FS.cancel = () => { if (FS.state === 'charge') { FS.held = false; FS.stow(); } };
 FS.stow = () => { if (G.dive) G.dive.stop(); FS.reset(); go('idle'); };
 
