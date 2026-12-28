@@ -5,7 +5,7 @@ const LAYER = { WORLD: 0, CLEAR: 1, NOREFLECT: 2 };
 const U = G.u = { // values every shader can read
   uTime: { value: 0 }, uSunDir: { value: V3(0, 1, 0) }, uSunCol: { value: hex('#fff') },
   uFogCol: { value: hex('#9fb8c8') }, uFogSun: { value: hex('#ffe0b0') }, uFogDen: { value: .002 }, uMist: { value: 0 },
-  uClip: { value: 0 }, uWind: { value: .5 }, uNoise: { value: null }, uWaveTex: { value: null }, uCaust: { value: 1 }, uSnow: { value: 0 }, uWet: { value: 0 }, uCat: { value: 0 },
+  uClip: { value: 0 }, uWind: { value: .5 }, uNoise: { value: null }, uWaveTex: { value: null }, uCaust: { value: 1 }, uSnow: { value: 0 }, uDvT: { value: 0 }, uDvS: { value: 0 }, uWet: { value: 0 }, uCat: { value: 0 },
   uAmb: { value: hex('#8899aa') }, uWaterTint: { value: hex('#1d5a6c') }, uAbsorb: { value: V3(.5, .2, .15) }
 };
 const GLSL_FOG = `
@@ -20,12 +20,16 @@ vec3 airFog(vec3 c, vec3 wp){
   vec3 fc=mix(uFogCol,uFogSun,pow(max(dot(v,uSunDir),0.),5.)*.8);
   return mix(c,fc,f);
 }
-uniform vec3 uWaterTint,uAbsorb,uSunCol,uAmb; uniform float uCat;
+uniform vec3 uWaterTint,uAbsorb,uSunCol,uAmb; uniform float uCat,uDvT,uDvS;
 // Colour of something seen through the water, for a point below the surface.
 vec3 waterFog(vec3 c, vec3 wp){
   if(cameraPosition.y<0.){ // seen by a diver
     vec3 d=wp-cameraPosition; float L=length(d); float up=d.y/max(L,.001); if(wp.y>0.) L*=clamp(-cameraPosition.y/max(d.y,.001),0.,1.);
-    vec3 far=(uWaterTint*uAmb+vec3(.008,.050,.072))*(1.+.9*up)*exp(cameraPosition.y*.035); vec3 k=exp(-uAbsorb*L*vec3(.46,.42,.40)*(1.-.5*uCat)); return c*k+far*(1.-k); }
+    vec3 far=uWaterTint*(uAmb+.9+uSunCol*uDvS*.16)*(1.+.9*up)*exp(cameraPosition.y*.035);
+    if(uDvS>.01){ // slanting sunbeams
+      vec2 sl=uSunDir.xz/max(uSunDir.y,.4); float a=0.; for(int i=0;i<4;i++){ vec3 p=cameraPosition+d/max(L,.001)*min(L,11.)*(float(i)+.7)/4.; vec2 q=p.xz-sl*p.y; a+=pow(.5+.5*sin(q.x*1.15+sin(q.y*.7+uDvT*.3)*1.7+uDvT*.22)*sin(q.y*1.35-uDvT*.2+q.x*.4),4.)*exp(p.y*.10); }
+      far+=uWaterTint*uSunCol*uDvS*a*.30; }
+ vec3 k=exp(-uAbsorb*L*vec3(.46,.42,.40)*(1.-.5*uCat)); return c*k+far*(1.-k); }
   if(wp.y>0.) return c;
   float th=distance(wp,cameraPosition)*(-wp.y)/(cameraPosition.y-wp.y); vec3 tr=exp(-uAbsorb*(th*.62-wp.y*.75)*(1.-.74*uCat));
   vec3 light=uAmb*.34+uSunCol*.11*max(uSunDir.y,.05); return c*tr+uWaterTint*(light*2.1+.012)*(1.-tr);

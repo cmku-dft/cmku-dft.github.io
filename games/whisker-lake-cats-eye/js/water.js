@@ -56,7 +56,7 @@ void main(){
   if(cameraPosition.y<0.){ // the surface seen from below: a bright round window, silver mirror around it
     vec3 q0=worldAt(suv); if(distance(q0,cameraPosition)<dist-.02) discard;
     float ci=abs(dot(N,V)); float sinT=1.33*sqrt(max(0.,1.-ci*ci)); float win=1.-smoothstep(.86,1.02,sinT);
-    vec3 above=texture2D(tCol,clamp(suv+(viewMatrix*vec4(N.x,0.,N.z,0.)).xy*.22,.002,.998)).rgb; float sh=pow(clamp(.5+.5*sin((s.x+s.y)*22.),0.,1.),3.);
+    vec2 au=clamp(suv+(viewMatrix*vec4(N.x,0.,N.z,0.)).xy*.22,.002,.998); if(distance(worldAt(au),cameraPosition)<dist-.05) au=suv; vec3 above=texture2D(tCol,au).rgb; float sh=pow(clamp(.5+.5*sin((s.x+s.y)*22.),0.,1.),3.);
     vec3 mir=uWaterTint*(uAmb*.9+vec3(.01,.05,.07))*(.75+1.3*sh); vec3 cc=mix(mir,above*1.15+uWaterTint*uAmb*.35+vec3(.02,.06,.075)*sh,win); cc+=foam*uAmb*.5;
     gl_FragColor=vec4(waterFog(cc,vec3(vW.x,-.001,vW.z)),1.); return; }
   float nv=max(dot(N,V),.02);

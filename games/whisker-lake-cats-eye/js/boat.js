@@ -78,7 +78,7 @@ function updateBoat(dt) {
   if (B.rowing && push0 % 1 < .52 && ph >= .52) { const w = paddleTipWorld(); ring(w.x, w.z, .55); G.sfx && G.sfx.drip(); }
   // the motor, or else water slows the boat, mostly sideways
   if (drive) G.motor.drive(B, f, wantF, wantT, dt); else { const al = B.vel.dot(f); _r.set(-f.z, 0, f.x); const sl = B.vel.dot(_r); const a2 = al * Math.exp(-dt * (.34 + Math.abs(al) * .16)), s2 = sl * Math.exp(-dt * 2.2); B.vel.copy(f).multiplyScalar(a2).addScaledVector(_r, s2); B.yawV *= Math.exp(-dt * 1.35); } if (G.motor) G.motor.update(dt);
-  flowAt(B.pos.x, B.pos.z, _fl); if (B.moored) _fl.multiplyScalar(0); _fl.multiplyScalar(G.fishing && G.fishing.state !== 'idle' ? .12 : 1);
+  flowAt(B.pos.x, B.pos.z, _fl); if (B.moored || G.dive && G.dive.on) _fl.multiplyScalar(0); _fl.multiplyScalar(G.fishing && G.fishing.state !== 'idle' ? .12 : 1);
   if (B.tow) { B.vel.addScaledVector(B.tow, dt); }
   const ns = clamp(Math.ceil(B.vel.length() * dt / .07), 1, 6), h = dt / ns; for (let i = 0; i < ns; i++) { moveBoat(B.pos.x + (B.vel.x + _fl.x) * h, B.pos.z + (B.vel.z + _fl.z) * h, h); B.yaw = wrapA(B.yaw + B.yawV * h); bumpSolids(); } B.speed = B.vel.length();
   poseBoat(dt);
