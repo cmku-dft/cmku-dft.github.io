@@ -10,6 +10,9 @@ Link straight to a structure with its id after `#`, and choose the language with
 
 Ids: BCC (α-Fe), FCC (γ-Fe), Al, HCP (Mg), NaCl, CsCl, ZnS, CaF2, K2O, BaTiO3, MgAl2O4, SiO4, SiO2, diamond, graphite, graphene, C60, CNT
 
+For the FCC metals, "Show holes" marks the octahedral and tetrahedral holes and counts them per cell. Add `holes=oct`, `holes=tet` or `holes=oct,tet` to a link to open with them shown:
+`.../tools/crystal-lab/?holes=tet#FCC`
+
 ## Opening your own files
 
 "Open a crystal file" (or drag and drop) reads CIF, POSCAR/CONTCAR and XYZ, including extended XYZ with a lattice. Files are read in the browser and never uploaded; they are gone when the page is closed. Limit: 4000 atoms per cell.

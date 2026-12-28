@@ -25,6 +25,12 @@ export const ELEMENTS = {
 const FCC = [[0, 0, 0], [0, .5, .5], [.5, 0, .5], [.5, .5, 0]];
 const mod1 = v => { const m = ((v % 1) + 1) % 1; return m > 1 - 1e-6 ? 0 : m; };
 const fcc = (el, list) => list.flatMap(p => FCC.map(t => [el, ...p.map((v, i) => mod1(v + t[i]))]));
+// Holes between the atoms of an FCC array: octahedral at the cell centre and edge centres, tetrahedral in the 8 small cubes.
+// first = the hole picked when that kind is switched on.
+const FCC_HOLES = {
+  oct: { at: FCC.map(t => t.map(v => mod1(v + .5))), first: [.5, .5, .5] },
+  tet: { at: [.25, .75].flatMap(x => [.25, .75].flatMap(y => [.25, .75].map(z => [x, y, z]))), first: [.75, .75, .75] },
+};
 const T4 = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
 const cubic = a => ({ a, b: a, c: a, gamma: 90 });
 const CUBE_REPS = [[1, 1, 1], [2, 2, 2], [3, 3, 3]];
@@ -99,7 +105,7 @@ export const STRUCTURES = [
   {
     id: 'FCC', group: 'M', metal: true, f: 'FCC', name: T('เหล็ก γ (ออสเทนไนต์)', 'γ iron (austenite)'),
     lattice: cubic(3.639), atoms: fcc('Fe', [[0, 0, 0]]),
-    pairs: [{ a: 'Fe', b: 'Fe', max: 3.0 }], poly: [], reps: CUBE_REPS, cn: [['Fe', 12]], perCell: 4, apf: 0.74, r: { Fe: 1.2866 },
+    pairs: [{ a: 'Fe', b: 'Fe', max: 3.0 }], poly: [], reps: CUBE_REPS, cn: [['Fe', 12]], perCell: 4, apf: 0.74, r: { Fe: 1.2866 }, holes: FCC_HOLES,
     touch: T('ตามเส้นทแยงมุมของหน้า', 'Along the face diagonal'),
     text: T('อะตอมอยู่ที่มุมและกลางหน้าทุกหน้า เหล็กบริสุทธิ์เปลี่ยนจาก BCC เป็นโครงสร้างนี้ระหว่าง 912 ถึง 1394 °C ค่าแลตทิซในหน้านี้วัดที่ 923 °C แท่งเชื่อมคู่อะตอมที่สัมผัสกัน ไม่ใช่พันธะที่มีทิศทาง',
       'Atoms at the corners and at the centre of every face. Pure iron changes from BCC to this structure between 912 and 1394 °C; the lattice constant here was measured at 923 °C. The sticks join atoms that touch; they are not directional bonds.'),
@@ -108,7 +114,7 @@ export const STRUCTURES = [
   {
     id: 'Al', group: 'M', metal: true, f: 'FCC', name: T('อะลูมิเนียม', 'Aluminium'), ion: { Al: 'Al' },
     lattice: cubic(4.04958), atoms: fcc('Al', [[0, 0, 0]]),
-    pairs: [{ a: 'Al', b: 'Al', max: 3.3 }], poly: [], reps: CUBE_REPS, cn: [['Al', 12]], perCell: 4, apf: 0.74, r: { Al: 1.4317 },
+    pairs: [{ a: 'Al', b: 'Al', max: 3.3 }], poly: [], reps: CUBE_REPS, cn: [['Al', 12]], perCell: 4, apf: 0.74, r: { Al: 1.4317 }, holes: FCC_HOLES,
     touch: T('ตามเส้นทแยงมุมของหน้า', 'Along the face diagonal'),
     text: T('FCC เช่นเดียวกับเหล็ก γ แต่เซลล์ใหญ่กว่า อะลูมิเนียมเป็น FCC ที่อุณหภูมิห้องและคงเป็น FCC จนหลอมเหลว',
       'FCC like γ iron but with a larger cell. Aluminium is FCC at room temperature and stays FCC until it melts.'),
@@ -335,6 +341,24 @@ export function countCell(s) {
     r.n[on]++; r.total += w[on];
   }
   return res;
+}
+
+// Holes of one kind ('oct' or 'tet') in a block of cells, each with the atoms around it. on = 0 inside, 1 face, 2 edge, 3 corner.
+export function buildHoles(s, kind, rep = [1, 1, 1]) {
+  const vec = latticeVectors(s.lattice), near = buildAtoms(s, rep.map(n => n + 2)).map(a => {
+    const t = a.t.map(v => v - 1), f = a.f.map(v => v - 1); return { el: a.el, b: a.b, t, f, p: toCart(vec, f), k: `${a.b}:${t}` };
+  });
+  const out = [];
+  s.holes[kind].at.forEach(at => { for (let i = 0; i <= rep[0]; i++) for (let j = 0; j <= rep[1]; j++) for (let k = 0; k <= rep[2]; k++) {
+    const f = [at[0] + i, at[1] + j, at[2] + k]; if (f.some((v, m) => v > rep[m] + 1e-6)) continue;
+    const p = toCart(vec, f), all = near.map(a => ({ ...a, d: dist(a.p, p) })), d = Math.min(...all.map(a => a.d));
+    out.push({ kind, f, p, d, on: f.filter(v => Math.abs(v - Math.round(v)) < 1e-4).length, around: all.filter(a => a.d < d + .05) });
+  } });
+  return out;
+}
+export function countHoles(s, kind) { // same sharing rule as countCell
+  const n = [0, 0, 0, 0]; buildHoles(s, kind).forEach(h => n[h.on]++);
+  return { n, total: n[0] + n[1] / 2 + n[2] / 4 + n[3] / 8 };
 }
 
 // Convex hull of a few points as planar faces (index lists in order around each face).

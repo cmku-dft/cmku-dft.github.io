@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ELEMENTS, GROUPS, STRUCTURES, buildAtoms, cellPlanes, neighbours, resetNeighbours, countCell, latticeVectors, toCart, hullFaces, dist } from './structures.js';
+import { ELEMENTS, GROUPS, STRUCTURES, buildAtoms, cellPlanes, neighbours, resetNeighbours, countCell, buildHoles, countHoles, latticeVectors, toCart, hullFaces, dist } from './structures.js';
 import { readStructure, coordination } from './importer.js';
 
 const TEXT = {
@@ -17,6 +17,10 @@ const TEXT = {
   countP: ['นับอะตอมในเซลล์หกเหลี่ยม', 'Counting atoms in the hexagonal cell'], countPHint: ['มุมนับ ⅙ กลางฐานนับ ½ ภายในนับ 1', 'Corner ⅙, centre of base ½, inside 1'],
   sites: ['อะตอมในภาพ', 'Atoms shown'], toggle: ['แตะเพื่อซ่อนหรือแสดง', 'Tap to hide or show'],
   count: ['นับอะตอมในหนึ่งเซลล์', 'Counting atoms in one cell'], countHint: ['มุมนับ ⅛ ขอบ ¼ หน้า ½ ภายในนับ 1', 'Corner ⅛, edge ¼, face ½, inside 1'],
+  holes: ['แสดงช่องว่าง', 'Show holes'], oct: ['ออกตะฮีดรัล', 'Octahedral'], tet: ['เตตระฮีดรัล', 'Tetrahedral'],
+  hintHole: ['แตะช่องว่างเพื่อดูอะตอมที่ล้อมรอบ', 'Tap a hole to see the atoms around it'],
+  countH: ['นับช่องว่างในหนึ่งเซลล์', 'Counting holes in one cell'],
+  countHHint: ['ในเซรามิกหลายชนิด แอนไอออนอยู่ที่ตำแหน่งอะตอม FCC เหล่านี้ และแคตไอออนอยู่ในช่องว่าง เช่น NaCl เติมช่องออกตะฮีดรัลครบทุกช่อง ส่วน ZnS เติมช่องเตตระฮีดรัลครึ่งหนึ่ง', 'In many ceramics the anions take these FCC positions and the cations sit in the holes: NaCl fills every octahedral hole, ZnS fills half of the tetrahedral ones.'],
   also: ['สารอื่นที่มีโครงสร้างนี้', 'Same structure'], src: ['ข้อมูลโครงสร้าง', 'Structure data'],
   rad: ['รัศมีไอออน (CN 6) จาก Callister & Rethwisch, Table 12.3; Zn²⁺ จากปกใน', 'Ionic radii (CN 6): Callister & Rethwisch, Table 12.3; Zn²⁺ from the inside cover'],
   radC: ['รัศมีคาร์บอนเท่ากับครึ่งหนึ่งของความยาวพันธะ', 'Carbon radius is half the bond length'],
@@ -43,8 +47,9 @@ const t = k => TEXT[k][lang === 'en' ? 1 : 0];
 const tr = v => (v && v.th !== undefined ? v[lang] : v);
 const nm = a => (a / 10).toFixed(3);
 
+const HOLE = { oct: '#2a78d6', tet: '#1f9d6b' }; // colours of the two kinds of hole
 const mine = []; // structures opened by the visitor; kept only while the page is open
-const st = { s: STRUCTURES[0], rep: 0, style: 'ball', tool: 'look', hidden: new Set(), picked: [] };
+const st = { s: STRUCTURES[0], rep: 0, style: 'ball', tool: 'look', hidden: new Set(), picked: [], holes: new Set((new URLSearchParams(location.search).get('holes') || '').split(',').filter(k => HOLE[k])), hole: null };
 const opt = id => $(id).checked;
 
 // ---------- three.js scene ----------
@@ -61,12 +66,13 @@ triad.add(triadRoot);
 if (renderer) { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.localClippingEnabled = true; renderer.autoClear = false; }
 
 const SPHERE = new THREE.SphereGeometry(1, 40, 28), SPHERE_LO = new THREE.SphereGeometry(1, 18, 12), DISC = new THREE.CircleGeometry(1, 56), CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
+const HOLE_GEO = { oct: new THREE.OctahedronGeometry(1), tet: new THREE.TetrahedronGeometry(1) }, SHARED = new Set([SPHERE, SPHERE_LO, DISC, CYL, ...Object.values(HOLE_GEO)]);
 const V = a => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0);
 let fitR = 5, reach = 5; // radius framed by the camera (eases to its goal), farthest thing drawn
-let atoms = [], spheres = null, bondsMesh = null, bondInfo = [], sprites = [], planes = [], localPlanes = [], centre = new THREE.Vector3(), radius = 5, zoom = 1, pan = new THREE.Vector2(), dirty = true, tween = null;
+let atoms = [], holes = [], holeMeshes = [], spheres = null, bondsMesh = null, bondInfo = [], sprites = [], planes = [], localPlanes = [], centre = new THREE.Vector3(), radius = 5, zoom = 1, pan = new THREE.Vector2(), dirty = true, tween = null;
 
 function clear(g) {
-  g.traverse(o => { if (o.geometry && o.geometry !== SPHERE && o.geometry !== SPHERE_LO && o.geometry !== DISC && o.geometry !== CYL) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  g.traverse(o => { if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose(); if (o.material) o.material.dispose(); });
   g.clear();
 }
 const colour = el => ELEMENTS[el].color;
@@ -172,6 +178,18 @@ function build() {
     if (clipping) addCuts();
   }
 
+  // holes between the atoms, drawn as small solids of their own shape; full-size view: no larger than the real gap
+  holes = []; holeMeshes = [];
+  if (s.holes) for (const kind of st.holes) {
+    const list = buildHoles(s, kind, rep), size = st.style === 'fill' ? list[0].d - realR(s.atoms[0][0]) : .4;
+    const m = new THREE.InstancedMesh(HOLE_GEO[kind], new THREE.MeshPhongMaterial({ color: HOLE[kind], flatShading: true, shininess: 30 }), list.length);
+    list.forEach((h, i) => { // turn each tetrahedron so its corners point at the atoms
+      const flip = kind === 'tet' && !h.around.some(a => a.p.every((v, n) => v > h.p[n]));
+      m.setMatrixAt(i, M.compose(V(h.p), flip ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2) : Q, new THREE.Vector3().setScalar(size)));
+    });
+    m.computeBoundingSphere(); m.userData.list = list; model.add(m); holeMeshes.push(m); holes.push(...list);
+  }
+
   // bonds, each half in the colour of its atom
   if (opt('bonds') && st.style !== 'fill') {
     const at = new Map(atoms.map((a, i) => [a.k, i]));
@@ -180,7 +198,7 @@ function build() {
       bondsMesh = new THREE.InstancedMesh(CYL, new THREE.MeshPhongMaterial({ shininess: 40 }), bondInfo.length);
       bondInfo.forEach(([i, j], k) => {
         const a = V(atoms[i].p), b = V(atoms[j].p);
-        bondsMesh.setMatrixAt(k, placeCyl(M, a, a.clone().add(b).multiplyScalar(.5), BOND_R * (st.style === 'poly' ? .7 : 1))); bondsMesh.setColorAt(k, C.set(colour(atoms[i].el)));
+        bondsMesh.setMatrixAt(k, placeCyl(M, a, a.clone().add(b).multiplyScalar(.5), BOND_R * (holes.length ? .3 : st.style === 'poly' ? .7 : 1))); bondsMesh.setColorAt(k, C.set(colour(atoms[i].el)));
       });
       bondsMesh.computeBoundingSphere(); model.add(bondsMesh);
     }
@@ -210,7 +228,7 @@ function build() {
     sp.userData = { p: V(a.p), r: drawR(a.el) }; model.add(sp); sprites.push(sp);
   }
   model.position.copy(centre).negate(); marks.position.copy(model.position);
-  st.picked = []; mark(); dirty = true;
+  st.picked = []; st.hole = null; mark(); dirty = true;
 }
 
 const texCache = {};
@@ -239,7 +257,8 @@ function readout(text, on) { const e = $('readout'), sp = document.createElement
 
 function mark() {
   clear(marks); const P = st.picked, s = st.s; dirty = true; reach = radius;
-  if (!P.length) { tint(null); readout(t(st.tool === 'look' ? 'hintLook' : 'hintMeasure')); return; }
+  if (st.hole) return markHole(st.hole);
+  if (!P.length) { tint(null); readout(t(st.tool === 'measure' ? 'hintMeasure' : holes.length ? 'hintHole' : 'hintLook')); return; }
   const ion = ionOf;
   if (st.tool === 'look') {
     const a = P[0], nb = neighbours(s, a), shown = new Set(atoms.map(x => x.k));
@@ -274,12 +293,34 @@ function mark() {
     }
   }
 }
+function markHole(h) { // the atoms around one hole and the solid they form
+  const shown = new Set(atoms.map(a => a.k)), el0 = h.around[0].el, c = HOLE[h.kind];
+  tint(new Set(h.around.map(a => a.k)));
+  for (const a of h.around) if (!shown.has(a.k)) { // atom in the next cell
+    const m = new THREE.Mesh(SPHERE, new THREE.MeshPhongMaterial({ color: colour(a.el), transparent: true, opacity: .6 }));
+    m.position.copy(V(a.p)); m.scale.setScalar(drawR(a.el)); marks.add(m); reach = Math.max(reach, V(a.p).distanceTo(centre) + drawR(a.el));
+  }
+  if (st.style !== 'fill') {
+    const P = h.around.map(a => a.p); addHulls(marks, [hullMesh(P, c, .38)], null);
+    for (const f of hullFaces(P)) f.forEach((q, i) => { const w = f[(i + 1) % f.length]; if (q < w) marks.add(stick(V(P[q]), V(P[w]), .05, c)); });
+  }
+  const n = h.around.length, d = nm(h.d), share = ['1', '½', '¼', '⅛'][h.on];
+  const where = lang === 'en' ? ['inside the cell', 'on a face', 'on an edge', 'at a corner'][h.on] : ['อยู่ภายในเซลล์', 'อยู่ที่หน้า', 'อยู่ที่ขอบ', 'อยู่ที่มุม'][h.on];
+  readout(lang === 'en' ? `${t(h.kind)} hole: ${n} ${ionOf(el0)} around it at ${d} nm, ${where}, counts ${share}` : `ช่อง${t(h.kind)}: มี ${ionOf(el0)} ล้อมรอบ ${n} ตัว ที่ระยะ ${d} nm ${where} นับ ${share}`, true);
+}
+function toggleHole(kind) {
+  const on = !st.holes.has(kind); if (on) st.holes.add(kind); else st.holes.delete(kind);
+  drawBar(); build();
+  if (on && st.tool === 'look') { st.hole = holes.find(h => h.kind === kind && dist(h.f, st.s.holes[kind].first) < 1e-6) || null; mark(); }
+}
 const ray = new THREE.Raycaster();
 function pick(x, y) {
-  if (!spheres) return;
+  if (!spheres && !holeMeshes.length) return;
   const b = $('gl').getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), camera());
-  const hit = ray.intersectObject(spheres).find(h => planes.every(p => p.distanceToPoint(h.point) >= -1e-3));
+  const hit = spheres && ray.intersectObject(spheres).find(h => planes.every(p => p.distanceToPoint(h.point) >= -1e-3));
+  const gap = st.tool === 'look' && ray.intersectObjects(holeMeshes)[0], old = st.hole; st.hole = null;
+  if (gap && !(hit && hit.distance < gap.distance)) { const h = gap.object.userData.list[gap.instanceId]; st.picked = []; st.hole = h === old ? null : h; return mark(); }
   const a = hit && atoms[hit.instanceId];
   if (!a) st.picked = [];
   else if (st.tool === 'look') st.picked = st.picked[0] === a ? [] : [a];
@@ -363,7 +404,7 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * (e.deltaMode ? .03 : .0012))); }, { passive: false });
 cv.addEventListener('keydown', e => {
   const k = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key];
-  if (k) rotate(...k); else if (e.key === '+' || e.key === '=') setZoom(zoom * 1.15); else if (e.key === '-') setZoom(zoom / 1.15); else if (e.key === 'Escape' && st.picked.length) { st.picked = []; mark(); } else return;
+  if (k) rotate(...k); else if (e.key === '+' || e.key === '=') setZoom(zoom * 1.15); else if (e.key === '-') setZoom(zoom / 1.15); else if (e.key === 'Escape' && (st.picked.length || st.hole)) { st.picked = []; st.hole = null; mark(); } else return;
   e.preventDefault();
 });
 
@@ -430,6 +471,14 @@ function drawInfo() {
       return el('p', { textContent: `${ion(e)}: ${parts === String(c[e].total) ? parts : `${parts} = ${c[e].total}`}` });
     }), el('p', { className: 'hint', textContent: t('countHint') }));
   }
+  if (s.holes) {
+    const c0 = countCell(s)[els[0]].total;
+    out.push(el('h3', { textContent: t('countH') }), ...Object.keys(HOLE).map(kind => {
+      const c = countHoles(s, kind), lab = ['', '×½', '×¼', '×⅛'], sum = [3, 2, 1, 0].filter(k => c.n[k]).map(k => c.n[k] + lab[k]).join(' + '), per = c.total / c0;
+      const b = el('b', { textContent: t(kind) }); b.style.color = HOLE[kind];
+      return el('p', {}, b, `: ${sum === String(c.total) ? sum : `${sum} = ${c.total}`} ${lang === 'en' ? `(${per} per atom)` : `(${per} ช่องต่ออะตอม)`}`);
+    }), el('p', { className: 'hint', textContent: t('countHHint') }));
+  }
   if (s.also) out.push(el('h3', { textContent: t('also') }), el('p', { textContent: s.also }));
   out.push(el('p', { className: 'src', textContent: `${t('src')}: ${tr(s.src)}. ${t(s.metal ? 'radM' : carbon ? 'radC' : 'rad')}` }));
   $('info').replaceChildren(...out);
@@ -442,6 +491,7 @@ function drawBar() {
   const dirs = !L ? [] : [['a', vec[0]], ['b', vec[1]], ['c', vec[2]], ...(cubic ? [['[110]', [1, 1, 0]], ['[111]', [1, 1, 1]]] : [])];
   if (s.mol) dirs.push(['x', [1, 0, 0]], ['y', [0, 1, 0]], ['z', [0, 0, 1]]);
   $('view').replaceChildren(el('button', { type: 'button', textContent: t('reset'), onclick: () => home() }), ...dirs.map(([n, d]) => el('button', { type: 'button', textContent: n, className: n[0] === '[' ? 'miller' : '', onclick: () => { pan.set(0, 0); go(orient(d)); } })));
+  $('holeBox').hidden = !s.holes; $('holes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', st.holes.has(b.dataset.v)));
   const noPoly = !s.poly.length && !s.faces, pb = $('style').querySelector('[data-v=poly]'); pb.hidden = noPoly;
   if (noPoly && st.style === 'poly') st.style = 'ball';
   $('style').querySelector('[data-v=fill]').style.borderRadius = noPoly ? '0 4px 4px 0' : '';
@@ -463,7 +513,8 @@ function choose(s, link) {
 }
 
 $('style').onclick = e => { const v = e.target.dataset?.v; if (v) { st.style = st.s0Style = v; drawBar(); build(); } };
-$('tool').onclick = e => { const v = e.target.dataset?.v; if (v) { st.tool = v; st.picked = []; press('tool', v); mark(); } };
+$('holes').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v) toggleHole(v); };
+$('tool').onclick = e => { const v = e.target.dataset?.v; if (v) { st.tool = v; st.picked = []; st.hole = null; press('tool', v); mark(); } };
 for (const id of ['bonds', 'cell', 'labels', 'clip']) $(id).onchange = build;
 $('persp').onchange = $('spin').onchange = () => { dirty = true; };
 $('lang').onclick = () => { lang = lang === 'th' ? 'en' : 'th'; store.set('crystal-lab-lang', lang); words(); };
