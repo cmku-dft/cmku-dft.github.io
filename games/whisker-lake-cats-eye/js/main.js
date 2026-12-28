@@ -31,7 +31,7 @@ function updateCamera(dt) {
   BOAT.tilt = damp(BOAT.tilt, Math.sin(L.yaw) * -.02, 2, dt);
   const e = BOAT.group.localToWorld(EYE.clone().add(V3(Math.sin(-L.yaw) * .07, 0, -.05))); c.position.copy(e); const calm = G.opt.calm ? .25 : .75;
   c.rotation.set(L.pitch + BOAT.pitch * calm, BOAT.yaw + L.yaw, -BOAT.roll * calm * Math.cos(L.yaw)); if (F && F.kick) { c.rotation.x += F.kick * .03 * Math.sin(G.t * 40); }
-  const base = G.portrait ? 80 : 62, want = base * (F && F.zoom ? F.zoom : 1); const nf = damp(c.fov, want, 2.6, dt || 1); if (Math.abs(nf - c.fov) > .01) { c.fov = nf; c.updateProjectionMatrix(); } c.updateMatrixWorld(true);
+  const base = G.portrait ? 80 : 62, want = base * (F && F.zoom ? F.zoom : 1) + (G.motor && !G.opt.calm ? 7 * G.motor.hold * clamp((BOAT.speed - 2) / 4) : 0); const nf = damp(c.fov, want, 2.6, dt || 1); if (Math.abs(nf - c.fov) > .01) { c.fov = nf; c.updateProjectionMatrix(); } c.updateMatrixWorld(true);
 }
 
 G.timeScale = 1 / 38; // game hours per second: a full day takes about 15 minutes
@@ -56,5 +56,5 @@ function frame(now) {
 }
 function boot() {
   const cv = document.getElementById('cv'); initGfx(cv); makeSharedTextures(); initSky(); initWater(); buildBoat(); buildPaws(); G.cat = G.CATS[0]; dressPaws(G.cat);
-  for (const k of ['fx', 'dive', 'fishes', 'animals', 'fishing', 'chart', 'sound', 'ui']) if (G[k] && G[k].init) G[k].init();
+  for (const k of ['fx', 'dive', 'motor', 'fishes', 'animals', 'fishing', 'chart', 'sound', 'ui']) if (G[k] && G[k].init) G[k].init();
 }

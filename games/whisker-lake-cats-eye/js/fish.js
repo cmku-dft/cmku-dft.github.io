@@ -118,12 +118,12 @@ const _d = V3(), _t = V3();
 FI.steer = (o, tx, ty, tz, sp, dt, turn = 2.2) => { _d.set(tx - o.pos.x, (ty - o.pos.y) * .8, tz - o.pos.z); const L = _d.length(); if (L > .001) _d.divideScalar(L); o.dir.lerp(_d, 1 - Math.exp(-turn * dt)).normalize(); o.dir.y = clamp(o.dir.y, -.55, .55); o.v = damp(o.v, sp, 2.5, dt); o.pos.addScaledVector(o.dir, o.v * dt); return L; };
 FI.update = dt => {
   const b = BOAT.pos, cam = G.cam.position; FI.next -= dt; if (FI.next < 0) { FI.next = 1.2; if (FI.list.length < FI.max) FI.spawn(); for (let i = FI.list.length - 1; i >= 0; i--) { const o = FI.list[i]; if (o.st === 'roam' && Math.hypot(o.pos.x - b.x, o.pos.z - b.z) > 72) FI.remove(o); } }
-  let sense = 0; for (const o of FI.list) {
+  const MO = G.motor ? G.motor.scares() : 0; let sense = 0; for (const o of FI.list) {
     const f = o.f, u = o.m.userData.u; o.t -= dt;
     if (o.st === 'roam' || o.st === 'flee') {
       const flee = o.st === 'flee'; if (o.lead && FI.list.includes(o.lead) && o.lead.st === 'roam') { o.want.copy(o.lead.pos).add(o.off); }
       else if (o.t < 0 || o.pos.distanceTo(o.want) < .5) { if (flee) o.st = 'roam'; o.t = rand(4, 11); for (let k = 0; k < 6; k++) { const a = rand(TAU), q = rand(3, 13), x = o.pos.x + Math.cos(a) * q, z = o.pos.z + Math.sin(a) * q, d = TER.depth(x, z); if (d > f.d[0] + .2 && TER.s(x, z) > 1.2) { o.want.set(x, -rand(f.d[0], Math.min(f.d[1], d - .15)), z); break; } } }
-      const db = Math.hypot(o.pos.x - b.x, o.pos.z - b.z); if (db < 2.6 && o.pos.y > -1.6 && BOAT.speed > .25 && !flee) FI.scare(o, b.x, b.z);
+      const db = Math.hypot(o.pos.x - b.x, o.pos.z - b.z); const nz = MO ? 1 + MO * 2.6 : 1; if (db < 2.6 * nz && o.pos.y > -1.6 * nz && BOAT.speed > .25 && !flee) FI.scare(o, b.x, b.z);
       FI.steer(o, o.want.x, o.want.y, o.want.z, flee ? 2.6 : (.22 + .35 * o.len) * (o.lead ? 1.25 : 1), dt, flee ? 4 : 1.6);
     }
     if (o.st !== 'air' && o.st !== 'held') { const d = TER.depth(o.pos.x, o.pos.z); o.pos.y = clamp(o.pos.y, -Math.max(.2, d - .06 - o.len * .06), -.10 - o.len * .10); if (d < .45 && o.st === 'roam') { o.want.set(b.x, -1, b.z); } }

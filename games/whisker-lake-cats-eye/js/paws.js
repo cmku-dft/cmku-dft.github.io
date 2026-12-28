@@ -123,11 +123,11 @@ function paddleTipWorld() { paddlePose(PP); const d = V3().subVectors(PP.tip, PP
 
 function updatePaws(dt) {
   if (G.dive && G.dive.on) { for (const m of PAW.feet) m.visible = false; updateWhiskers(dt); return; }
-  const f = G.fishing, use = f && f.useRod ? 1 : 0; PAW.rod = damp(PAW.rod, use, 7, dt); const kr = sstep(0, 1, PAW.rod), look = G.look, by = PAW.by = damp(PAW.by || 0, clamp(look.yaw, -1.9, 1.9), 9, dt), bp = PAW.bp = damp(PAW.bp || 0, clamp(look.pitch, -.6, .5), 9, dt);
+  const f = G.fishing, use = f && f.useRod ? 1 : 0; PAW.rod = damp(PAW.rod, use, 7, dt); const kr = sstep(0, 1, PAW.rod), km = G.motor ? sstep(0, 1, G.motor.hold) : 0, ks = Math.max(kr, km), look = G.look, by = PAW.by = damp(PAW.by || 0, clamp(look.yaw, -1.9, 1.9), 9, dt), bp = PAW.bp = damp(PAW.bp || 0, clamp(look.pitch, -.6, .5), 9, dt);
   const rot = v => v.applyAxisAngle(V3(0, 1, 0), by), sh = i => rot(V3(i ? .26 : -.26, -.80, .02)).add(EYE);
   // paddle
-  paddlePose(PP); const pd = PAW.paddle, stowP = PP.a.set(-.40, .245, .75), dirP = V3().subVectors(PP.tip, PP.top).normalize(), stowD = V3(-.03, .02, -1).normalize(); const top = PP.top.clone().lerp(stowP, kr), dir = dirP.clone().lerp(stowD, kr).normalize();
-  pd.position.copy(top); pd.quaternion.setFromUnitVectors(V3(0, -1, 0), dir); const face = lerp(.15, 1.35, 1 - BOAT.row) * (1 - kr); pd.rotateY(Math.PI / 2 * 0 + face * BOAT.side); if (BOAT.row > .5) pd.rotateY(0);
+  paddlePose(PP); const pd = PAW.paddle, stowP = PP.a.set(-.40, .245, .75), dirP = V3().subVectors(PP.tip, PP.top).normalize(), stowD = V3(-.03, .02, -1).normalize(); const top = PP.top.clone().lerp(stowP, ks), dir = dirP.clone().lerp(stowD, ks).normalize();
+  pd.position.copy(top); pd.quaternion.setFromUnitVectors(V3(0, -1, 0), dir); const face = lerp(.15, 1.35, 1 - BOAT.row) * (1 - ks); pd.rotateY(Math.PI / 2 * 0 + face * BOAT.side); if (BOAT.row > .5) pd.rotateY(0);
   // rod: held low on the right, or lying along the side of the boat
   const wob = Math.sin(G.t * 1.3) * .006, rg = PAW.rodG; const back = PAW.charge * .95 - PAW.cast * .62, por = G.portrait ? .10 : 0;
   const zf = lerp(1, Math.tan(G.cam.fov * Math.PI / 360) / Math.tan((G.portrait ? 80 : 62) * Math.PI / 360), .85);
@@ -142,8 +142,9 @@ function updatePaws(dt) {
   rg.updateMatrixWorld(true); PAW.tipW = rg.localToWorld(PAW.tip.clone());
   // paws
   const B = BOAT.group, L = v => B.worldToLocal(rg.localToWorld(v)); const padTop = PP.top.clone(), padLow = PP.top.clone().addScaledVector(dirP, lerp(.92, .78, BOAT.row)); let sR, sL; const right = BOAT.side > 0 || BOAT.row < .3;
-  sR = right ? padLow : padTop; sL = right ? padTop : padLow; const rR = L(V3(0, .004, -.02)), rL = L(V3(-.082, -.082 - Math.cos(PAW.reelA) * .052, -.066 + Math.sin(-PAW.reelA) * .052)), rAx = V3(0, 0, -1).applyQuaternion(rg.quaternion);
+  sR = (right ? padLow : padTop).clone(); sL = (right ? padTop : padLow).clone(); if (km > .001) { const g = G.motor.group; sR.lerp(V3(.255, .175, -.56).applyAxisAngle(V3(0, 1, 0), g.rotation.y).add(g.position), km); sL.lerp(V3(-.545, .445 + Math.sin(G.t * 1.1) * .004, .32), km); }
+  const rR = L(V3(0, .004, -.02)), rL = L(V3(-.082, -.082 - Math.cos(PAW.reelA) * .052, -.066 + Math.sin(-PAW.reelA) * .052)), rAx = V3(0, 0, -1).applyQuaternion(rg.quaternion);
   const h = PAW.hold; const hR = sR.clone().lerp(rR, kr), hL = sL.clone().lerp(rL, kr); if (h > .001 && f && f.heldL) { hL.lerp(f.heldL.clone().add(rot(V3(-.03, -.085, .015))), h); }
-  setArm(1, hR, sh(1).add(V3(.10 * kr, -.05 * kr, 0)), dirP.clone().lerp(rAx, kr).normalize(), .15 * kr); setArm(0, hL, sh(0), dirP.clone().negate().lerp(V3(1, 0, 0).applyAxisAngle(V3(0, 1, 0), by), Math.max(kr, h)).normalize(), h * .3);
+  setArm(1, hR, sh(1).add(V3(.10 * kr, -.05 * kr, 0)), dirP.clone().lerp(V3(1, 0, .2), km).lerp(rAx, kr).normalize(), .15 * kr); setArm(0, hL, sh(0), dirP.clone().negate().lerp(V3(.9, .1, -.4), km).lerp(V3(1, 0, 0).applyAxisAngle(V3(0, 1, 0), by), Math.max(kr, h)).normalize(), h * .3);
   for (const g of PAW.arm) g.visible = !G.hideHands; for (const m of PAW.feet) m.visible = look.pitch < -.22; updateWhiskers(dt);
 }

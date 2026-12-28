@@ -19,6 +19,7 @@ Same world, map and cats as the first game, but a separate game with its own sav
 | เอนคันสู้ปลา / Lean the rod | A, D หรือลาก / drag | ลากจอ / drag |
 | ตาแมว / Cat's eye | C ค้าง / hold C | แตะปุ่มตา / tap the eye |
 | ดำน้ำในถ้ำเรืองแสง / Dive in the Luminous Cave | V, แล้ว W A S D, E ขึ้น / up, Q ลง / down, Space ฉมวก / harpoon | ปุ่มดำน้ำ, ปุ่มกลม, ปุ่มอุ้งเท้า / Dive, round pad, paw |
+| เครื่องยนต์ติดเรือ (ซื้อด้วยหอยที่ร้าน) / Boat motor (buy with shells) | G เปิดปิด / on and off | ปุ่มเครื่อง / Motor button |
 | แผนที่ สมุดปลา อุปกรณ์ / Map, log, tackle | M, L, B | ปุ่มด้านบน / top buttons |
 
 1. กดค้างแล้วปล่อยเพื่อเหวี่ยงเบ็ดไปทางที่มองอยู่ · Hold and let go to cast where you look.
@@ -35,7 +36,7 @@ Same world, map and cats as the first game, but a separate game with its own sav
 index.html, styles.css
 data/   places.js  fish.js  cats.js  text.js   <- ปรับค่าและคำแปลได้ที่นี่ / edit numbers and words here
 js/     gfx  sky  water  terrain  plants       <- ภาพ / pictures
-        boat  paws  fish  fishing  dive  animals  fx <- การเล่น / play
+        boat  paws  fish  fishing  dive  motor  animals  fx <- การเล่น / play
         sound  chart  ui  main
 lib/three.js                                   <- three.js r186 (MIT)
 assets/ map, cats, catch poses, music          <- มาจากเกมแรก / from the first game
@@ -43,7 +44,7 @@ assets/ map, cats, catch poses, music          <- มาจากเกมแร
 
 เปิดในเครื่องได้โดยดับเบิลคลิก `index.html` · Double-click `index.html` to play offline.
 **เล่น / Play:** https://cmku-dft.github.io/games/whisker-lake-cats-eye/
-เวลาอัปเดต ให้เปลี่ยน `?v=6` ใน `index.html` ทุกจุดเป็นเลขใหม่ · When you update, change every `?v=6` in `index.html`.
+เวลาอัปเดต ให้เปลี่ยน `?v=7` ใน `index.html` ทุกจุดเป็นเลขใหม่ · When you update, change every `?v=7` in `index.html`.
 
 ## Credits
 

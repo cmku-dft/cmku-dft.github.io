@@ -21,7 +21,7 @@ function initWater() {
   for (let j = 0; j < na; j++) idx.push(0, 1 + (j + 1) % na, 1 + j);
   for (let i = 0; i < nr - 1; i++) for (let j = 0; j < na; j++) { const a = 1 + i * na + j, b = 1 + i * na + (j + 1) % na, c = a + na, d = b + na; idx.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-  const u = WATER.u = { ...U, ...SKY.u, tCol: { value: G.rtA.texture }, tDep: { value: G.rtA.depthTexture }, tRef: { value: G.rtR.texture }, tMap: { value: null }, uRefl: { value: G.reflMat }, uIPV: { value: new THREE.Matrix4() }, uMapS: { value: 512 }, uAmp: { value: 1 }, uRings: { value: WATER.ringU }, uBoatInv: { value: new THREE.Matrix4() }, uRain: { value: 0 }, uFlow: { value: new THREE.Vector2() }, uScreen: { value: new THREE.Vector2() }, uWake: { value: new THREE.Vector4() }, uGlowW: { value: hex('#000') }, uIndoor: { value: 0 }, uIce: { value: 0 } };
+  const u = WATER.u = { ...U, ...SKY.u, tCol: { value: G.rtA.texture }, tDep: { value: G.rtA.depthTexture }, tRef: { value: G.rtR.texture }, tMap: { value: null }, uRefl: { value: G.reflMat }, uIPV: { value: new THREE.Matrix4() }, uMapS: { value: 512 }, uAmp: { value: 1 }, uRings: { value: WATER.ringU }, uBoatInv: { value: new THREE.Matrix4() }, uRain: { value: 0 }, uFlow: { value: new THREE.Vector2() }, uScreen: { value: new THREE.Vector2() }, uWake: { value: new THREE.Vector4() }, uMotor: { value: new THREE.Vector3() }, uGlowW: { value: hex('#000') }, uIndoor: { value: 0 }, uIce: { value: 0 } };
   const wv = WAVES.map(w => `{ float p=dot(xz,vec2(${w[0].toFixed(3)},${w[1].toFixed(3)}))*${(TAU / w[3]).toFixed(5)}+uTime*${w[4].toFixed(3)}; y+=${w[2].toFixed(4)}*sin(p); s+=vec2(${w[0].toFixed(3)},${w[1].toFixed(3)})*${(w[2] * TAU / w[3]).toFixed(5)}*cos(p); }`).join('\n');
   const m = WATER.mat = new THREE.ShaderMaterial({
     uniforms: u, toneMapped: false, side: THREE.DoubleSide,
@@ -29,7 +29,7 @@ function initWater() {
 void main(){ vec4 w=modelMatrix*vec4(position,1.); vec2 xz=w.xz; float y=0.; vec2 s=vec2(0.); ${wv}
  float far=1.-smoothstep(60.,220.,distance(w.xyz,cameraPosition)); w.y=y*uAmp*far; vS=s*uAmp*far; vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `precision highp float; varying vec3 vW; varying vec2 vS;
-uniform sampler2D tCol,tDep,tRef,tMap,uWaveTex,uNoise; uniform mat4 uRefl,uIPV,uBoatInv; uniform float uTime,uAmp,uRain,uMapS,uIndoor,uIce,uWind; uniform vec4 uRings[${RINGS}],uWake; uniform vec2 uFlow,uScreen; uniform vec3 uGlowW;
+uniform sampler2D tCol,tDep,tRef,tMap,uWaveTex,uNoise; uniform mat4 uRefl,uIPV,uBoatInv; uniform float uTime,uAmp,uRain,uMapS,uIndoor,uIce,uWind; uniform vec4 uRings[${RINGS}],uWake; uniform vec2 uFlow,uScreen; uniform vec3 uGlowW,uMotor;
 ${GLSL_FOG} ${SKY.glsl}
 ${G.HULL_GLSL}
 vec3 worldAt(vec2 uv){ float d=texture2D(tDep,uv).r; vec4 p=uIPV*vec4(uv*2.-1.,d*2.-1.,1.); return p.xyz/p.w; }
@@ -46,6 +46,12 @@ void main(){
   if(uRain>.01&&dist<45.){ for(int k=0;k<2;k++){ vec2 g=vW.xz*(1.7+float(k)*.9)+float(k)*7.3; vec2 id=floor(g); float h=h21(id); float t=fract(uTime*.8+h); vec2 q=fract(g)-.5-(vec2(h21(id+3.),h21(id+5.))-.5)*.5; float d=length(q); s+=q/max(d,.02)*sin((d-t*.45)*42.)*exp(-abs(d-t*.45)*16.)*(1.-t)*uRain*.5*step(h,.3+uRain*.6); } }
   // wake along the hull
   { float hx=hullX(bp.z); float o=abs(bp.x)-hx; float inZ=smoothstep(-3.6,-1.4,bp.z)*(1.-smoothstep(1.2,2.2,bp.z)); float wv=sin(o*14.-uTime*5.+bp.z*2.)*exp(-max(o,0.)*3.2)*inZ; s+=normalize(vW.xz-uWake.xy+.001)*wv*uWake.w*.16; foam+=exp(-max(o,0.)*16.)*inZ*uWake.w*.22; }
+  if(uMotor.x>.01&&bp.z>-2.4&&bp.z<9.){ // the bow wave
+    float z=bp.z+2.05, o=abs(bp.x)-hullX(min(bp.z,2.1))*(1.-smoothstep(1.6,6.,bp.z)), c=.05+.30*max(z,0.), v=o-c, wd=.012+.028*max(z,0.), e=exp(-v*v/wd)*smoothstep(-.2,.35,z)*exp(-max(z,0.)*.26)*uMotor.x; float n=texture2D(uNoise,vec2(bp.x*.9,z*.35-uMotor.z*1.6)).g, m=texture2D(uNoise,vec2(z*.8-uMotor.z*3.,bp.x*2.1)).r;
+    foam+=e*(.35+1.5*smoothstep(.35,.7,n*.6+m*.45)); vec2 sd=normalize((vec4(sign(bp.x),0.,-.3,0.)*uBoatInv).xz); s+=sd*e*(sin(v*9.)*.7-.35); }
+  if(uMotor.x>.01&&bp.z>1.9&&bp.z<34.){ // the white path behind a motor, bending with the turn
+    float z=bp.z-2.1, x=bp.x-uMotor.y*z*z*.5, k=uMotor.x*smoothstep(-.2,.5,z)*exp(-z/(3.+9.*uMotor.x)); float w=.20+.055*z; float n1=texture2D(uNoise,vec2(x*.55,z*.16-uMotor.z)).r, n2=texture2D(uNoise,vec2(x*1.4+.3,z*.5-uMotor.z*2.7)).g;
+    foam+=k*exp(-x*x/(w*w))*(.25+1.5*smoothstep(.35,.75,n1*.55+n2*.55)); float v=abs(x)-(.42+.30*z), e=exp(-v*v/(.05+.035*z)); foam+=k*e*.55*smoothstep(.4,.7,n2); float sg=sign(x); vec2 sd=normalize((vec4(sg,0.,.35,0.)*uBoatInv).xz); s+=sd*(k*(e*sin(v*7.)*.55+exp(-x*x/(w*w*2.5))*(n2-.5)*1.3)); }
   vec3 N=normalize(vec3(-s.x,1.,-s.y));
   if(cameraPosition.y<0.){ // the surface seen from below: a bright round window, silver mirror around it
     vec3 q0=worldAt(suv); if(distance(q0,cameraPosition)<dist-.02) discard;
@@ -87,5 +93,5 @@ function updateWater() {
   u.uAmp.value = WATER.amp; u.uRain.value = G.rain * (P.snow || P.indoor ? 0 : 1); u.uScreen.value.set(G.W, G.H); u.uIndoor.value = P.indoor ? 1 : 0; u.uIce.value = P.snow ? 1 : 0;
   u.uIPV.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); u.tDep.value = G.rtA.depthTexture;
   WATER.mesh.position.set(Math.round(c.position.x), 0, Math.round(c.position.z));
-  if (G.boat) { u.uBoatInv.value.copy(G.boat.group.matrixWorld).invert(); u.uWake.value.set(G.boat.pos.x, G.boat.pos.z, 0, clamp(G.boat.speed / 1.6)); }
+  if (G.boat) { u.uBoatInv.value.copy(G.boat.group.matrixWorld).invert(); u.uWake.value.set(G.boat.pos.x, G.boat.pos.z, 0, clamp(G.boat.speed / 1.6)); if (G.motor) { const v = G.boat.speed, k = G.motor.hold * clamp((v - .5) / 3.2); u.uMotor.value.set(k, damp(u.uMotor.value.y, clamp(-G.boat.yawV / Math.max(v, 1.2), -.16, .16), 3, .03), (u.uMotor.value.z + v * .0011) % 64); } }
 }

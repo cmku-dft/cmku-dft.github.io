@@ -65,7 +65,7 @@ function flowAt(x, z, out) { // river current
 const _f = V3(), _r = V3(), _fl = V3();
 function updateBoat(dt) {
   const B = BOAT, f = fwd(B.yaw, _f); let wantF = B.inF, wantT = B.inT; const mod = (G.cat && G.cat.mods.boat) || 1;
-  const rowing = Math.abs(wantF) > .08 || Math.abs(wantT) > .08; B.rowing = rowing && !B.lock; if (B.lock) { wantF = wantT = 0; }
+  const drive = !!G.motor && G.motor.on() && !B.lock && !G.titleOn, rowing = !drive && (Math.abs(wantF) > .08 || Math.abs(wantT) > .08); B.rowing = rowing && !B.lock; if (B.lock) { wantF = wantT = 0; }
   B.row = damp(B.row, B.rowing ? 1 : 0, 5, dt);
   // pick the side to paddle on: a turn uses the far side, going straight changes sides every few strokes
   if (Math.abs(wantT) > .25) B.sideTo = wantT > 0 ? -1 : 1; else if (B.strokes >= 3) { B.sideTo = -B.sideTo; B.strokes = 0; }
@@ -76,11 +76,11 @@ function updateBoat(dt) {
   if (B.rowing) { const p = pull * 2.55 * mod; B.vel.addScaledVector(f, (wantF * p) * dt); B.yawV += -wantT * (.35 + pull * 1.25) * dt * (wantF < -.1 ? -1 : 1) * 1.15; if (Math.abs(wantF) < .1) B.vel.addScaledVector(f, Math.abs(wantT) * pull * .25 * dt); }
   if (B.rowing && push0 % 1 < .1 && ph >= .1) { const w = paddleTipWorld(); ring(w.x, w.z, .9); G.fx && G.fx.drops(w, 7, .9); G.sfx && G.sfx.paddle(); }
   if (B.rowing && push0 % 1 < .52 && ph >= .52) { const w = paddleTipWorld(); ring(w.x, w.z, .55); G.sfx && G.sfx.drip(); }
-  // water slows the boat, mostly sideways
-  const al = B.vel.dot(f); _r.set(-f.z, 0, f.x); const sl = B.vel.dot(_r); const a2 = al * Math.exp(-dt * (.34 + Math.abs(al) * .16)), s2 = sl * Math.exp(-dt * 2.2); B.vel.copy(f).multiplyScalar(a2).addScaledVector(_r, s2); B.yawV *= Math.exp(-dt * 1.35);
+  // the motor, or else water slows the boat, mostly sideways
+  if (drive) G.motor.drive(B, f, wantF, wantT, dt); else { const al = B.vel.dot(f); _r.set(-f.z, 0, f.x); const sl = B.vel.dot(_r); const a2 = al * Math.exp(-dt * (.34 + Math.abs(al) * .16)), s2 = sl * Math.exp(-dt * 2.2); B.vel.copy(f).multiplyScalar(a2).addScaledVector(_r, s2); B.yawV *= Math.exp(-dt * 1.35); } if (G.motor) G.motor.update(dt);
   flowAt(B.pos.x, B.pos.z, _fl); if (B.moored) _fl.multiplyScalar(0); _fl.multiplyScalar(G.fishing && G.fishing.state !== 'idle' ? .12 : 1);
   if (B.tow) { B.vel.addScaledVector(B.tow, dt); }
-  const nx = B.pos.x + (B.vel.x + _fl.x) * dt, nz = B.pos.z + (B.vel.z + _fl.z) * dt; moveBoat(nx, nz, dt); B.yaw = wrapA(B.yaw + B.yawV * dt); bumpSolids(); B.speed = B.vel.length();
+  const ns = clamp(Math.ceil(B.vel.length() * dt / .07), 1, 6), h = dt / ns; for (let i = 0; i < ns; i++) { moveBoat(B.pos.x + (B.vel.x + _fl.x) * h, B.pos.z + (B.vel.z + _fl.z) * h, h); B.yaw = wrapA(B.yaw + B.yawV * h); bumpSolids(); } B.speed = B.vel.length();
   poseBoat(dt);
 }
 // Points along the boat with the width of the hull at each, used for every bump.
@@ -112,7 +112,7 @@ function poseBoat(dt) {
   const B = BOAT, f = fwd(B.yaw), rx = -f.z, rz = f.x, x = B.pos.x, z = B.pos.z, c = Math.cos(B.yaw), s = Math.sin(B.yaw);
   const a = waveY(x + f.x * 1.5, z + f.z * 1.5), b = waveY(x - f.x * 1.5, z - f.z * 1.5), l = waveY(x - rx * .7, z - rz * .7), r = waveY(x + rx * .7, z + rz * .7);
   const k = dt ? dt : 1, still = G.opt && G.opt.calm ? .35 : 1; B.bump = damp(B.bump || 0, 0, 4, k);
-  B.y = damp(B.y, (a + b) / 2, 4, k); B.pitch = damp(B.pitch, ((a - b) / 3 * .9 + clamp(B.speed * .010, 0, .02) + (B.pull || 0) * .012 - B.bump * .05) * still, 4, k); B.roll = damp(B.roll, ((l - r) / 1.4 * .7 + B.tilt + (B.pull || 0) * -.02 * B.side + Math.sin(G.t * .7) * .004) * still, 3, k);
+  B.y = damp(B.y, (a + b) / 2, 4, k); B.pitch = damp(B.pitch, ((a - b) / 3 * .9 + clamp(B.speed * .010, 0, .042) + (B.pull || 0) * .012 - B.bump * .05) * still, 4, k); B.roll = damp(B.roll, ((l - r) / 1.4 * .7 + B.tilt - clamp(B.yawV * B.speed * .022, -.09, .09) * (G.motor && G.motor.hold || 0) + (B.pull || 0) * -.02 * B.side + Math.sin(G.t * .7) * .004) * still, 3, k);
   B.group.position.set(x, B.y * .9, z); B.group.rotation.set(B.pitch, B.yaw, -B.roll, 'YXZ'); B.group.updateMatrixWorld(true);
   const night = G.night || 0; B.lamp.intensity = 7.5 * sstep(.25, .8, night) * (1 + .06 * Math.sin(G.t * 11) + .05 * Math.sin(G.t * 17.3)); B.glow.material.color.setRGB(1, .55, .2).multiplyScalar(lerp(.35, 5, sstep(.25, .8, night)));
 }
